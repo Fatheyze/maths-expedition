@@ -5455,7 +5455,7 @@ chapter("6e", "Fractions", {
           return qcm(`Pour calculer astucieusement ${t}, par quelle addition vaut-il mieux commencer ?`, `${fmt(a)} + ${fmt(c)}`, [`${fmt(a)} + ${fmt(b)}`, `${fmt(b)} + ${fmt(c)}`, "On ne peut pas changer l'ordre des termes"],
             { hint: "Dans une addition, on peut regrouper les termes comme on veut : cherche une somme « ronde ».", why });
         }
-        const [p, q] = R.pick([[4, 25], [2, 5], [5, 20], [2, 50], [4, 2.5], [0.5, 2], [25, 0.4]]), m = R.dec(1.1, 9.9, 1);
+        const [p, q] = R.pick([[4, 25], [2, 5], [5, 20], [2, 50], [4, 2.5], [0.5, 2], [25, 0.4]]); let m; do { m = R.dec(1.1, 9.9, 1); } while (m === p || m === q);   // m distinct de p et q, sinon deux choix identiques
         const t = `${fmt(p)} × ${fmt(m)} × ${fmt(q)}`, pq = p * q;
         const why = `On regroupe ${fmt(p)} × ${fmt(q)} = ${fmt(pq)}, puis ${fmt(pq)} × ${fmt(m)} = ${fmt(pq * m)}.`;
         if (d >= 2) return num(`Calcule astucieusement ${t}.`, pq * m, { hint: "Cherche deux facteurs dont le produit est 10 ou 100.", why });
