@@ -5455,7 +5455,7 @@ chapter("6e", "Fractions", {
           return qcm(`Pour calculer astucieusement ${t}, par quelle addition vaut-il mieux commencer ?`, `${fmt(a)} + ${fmt(c)}`, [`${fmt(a)} + ${fmt(b)}`, `${fmt(b)} + ${fmt(c)}`, "On ne peut pas changer l'ordre des termes"],
             { hint: "Dans une addition, on peut regrouper les termes comme on veut : cherche une somme « ronde ».", why });
         }
-        const [p, q] = R.pick([[4, 25], [2, 5], [5, 20], [2, 50], [4, 2.5], [0.5, 2], [25, 0.4]]), m = R.dec(1.1, 9.9, 1);
+        const [p, q] = R.pick([[4, 25], [2, 5], [5, 20], [2, 50], [4, 2.5], [0.5, 2], [25, 0.4]]); let m; do { m = R.dec(1.1, 9.9, 1); } while (m === p || m === q);   // m distinct de p et q, sinon deux choix identiques
         const t = `${fmt(p)} × ${fmt(m)} × ${fmt(q)}`, pq = p * q;
         const why = `On regroupe ${fmt(p)} × ${fmt(q)} = ${fmt(pq)}, puis ${fmt(pq)} × ${fmt(m)} = ${fmt(pq * m)}.`;
         if (d >= 2) return num(`Calcule astucieusement ${t}.`, pq * m, { hint: "Cherche deux facteurs dont le produit est 10 ou 100.", why });
@@ -8634,6 +8634,1914 @@ chapter("6e", "Fractions", {
   }));
 })();
 
+// ---- gen_5e_a.js ----
+// ===================================================================
+// Maths Expédition — 5e : Nombres relatifs · Opérations sur les nombres relatifs ·
+// Calcul numérique · Fractions · Calcul littéral
+// ===================================================================
+(() => {
+  // =================================================================
+  // Aides communes à ce fichier
+  // =================================================================
+  const I = s => "<i>" + s + "</i>";
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  const nz = (R, a, b) => { let x; do { x = R.int(a, b); } while (x === 0); return x; };          // entier non nul
+  const robust = tpls => tpls.map(t => ({ ...t, f: (R, d) => {
+    for (let k = 0; k < 40; k++) { try { return t.f(R, d); } catch (e) { if (!/moins de 3 distracteurs/.test(e.message)) throw e; } }
+    return t.f(R, d);
+  } }));
+  const VOW = PRENOMS.filter(n => /^[AEIOUÉÈH]/.test(n));
+  const ELIDE = new RegExp("(^|[^\\wÀ-ÿ'])(de|que|De|Que) (" + VOW.join("|") + ")(?![\\wÀ-ÿ])", "g");
+  const elide = x => (typeof x === "string" ? x.replace(ELIDE, (m, b, w, n) => b + ({ de: "d'", que: "qu'", De: "D'", Que: "Qu'" })[w] + n) : x);
+  const polish = def => { def.templates = robust(def.templates).map(t => ({ ...t, f: (R, d) => { const q = t.f(R, d); for (const k of ["t", "a", "hint", "why"]) q[k] = elide(q[k]); if (q.opts) q.opts = q.opts.map(elide); return q; } })); return def; };
+  const cop = (R, D) => R.pick([...Array(D - 1).keys()].map(k => k + 1).filter(k => pgcd(k, D) === 1));   // numérateur premier avec D
+  const coord = (x, y) => `(${fmt(x)} ; ${fmt(y)})`;
+  const sp = x => (x < 0 ? "(" + fmt(x) + ")" : "(+" + fmt(x) + ")");                              // écriture signée entre parenthèses
+  const pl = (n, w) => fmt(n) + " " + w + (Math.abs(n) > 1 ? "s" : "");
+  const lst = a => a.map(x => fmt(x)).join(" ; ");
+  // QCM dont les réponses sont des fractions [n, d] : distracteurs dédoublonnés par leur VALEUR
+  function qcmF(t, ans, wrongs, o) {
+    const val = p => p[0] / p[1], seen = [val(ans)], W = [];
+    for (const w of wrongs) {
+      if (!w || w[1] <= 0) continue;
+      const v = val(w); if (seen.some(s => Math.abs(s - v) < 1e-12)) continue;
+      seen.push(v); W.push(frac(w[0], w[1]));
+    }
+    return qcm(t, frac(ans[0], ans[1]), W, o);
+  }
+
+  // =================================================================
+  // 5e · NOMBRES RELATIFS
+  // =================================================================
+  // repère avec quelques points nommés
+  const repere = (pts, m = 5) => gridFig(-m, m, -m, m, 26, (X, Y) => pts.map(p => SV.dot(X(p[0]), Y(p[1])) + SV.text(X(p[0]) + 10, Y(p[1]) - 7, p[2], "tx strong", "start")).join(""), { labels: "all" });
+
+  chapter("5e", "Nombres relatifs", polish({
+    lesson: [
+      "Un nombre relatif est formé d'un signe (+ ou −) et d'une distance à zéro. Les nombres négatifs s'écrivent avec le signe −, comme −4,5 ; les nombres positifs s'écrivent avec ou sans le signe + : +3 = 3. Zéro est à la fois positif et négatif.",
+      "Deux nombres sont opposés lorsqu'ils ont la même distance à zéro et des signes contraires : l'opposé de 7 est −7, l'opposé de −2,5 est 2,5. La somme de deux nombres opposés vaut 0.",
+      "Sur une droite graduée, chaque point est repéré par un nombre relatif : son abscisse. Les nombres négatifs sont à gauche de l'origine O, les positifs à droite.",
+      "Pour comparer deux nombres relatifs : un nombre négatif est toujours plus petit qu'un nombre positif. Si deux nombres sont négatifs, le plus petit est celui qui a la plus grande distance à zéro : −8 " + lt + " −3.",
+      "Dans un repère, un point est repéré par ses coordonnées (abscisse ; ordonnée) : on lit d'abord l'abscisse sur l'axe horizontal, puis l'ordonnée sur l'axe vertical.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Positif ou négatif", f: (R) => {
+        const neg = -R.pick([R.int(1, 30), R.dec(0.1, 9.9, 1)]), p1 = R.int(1, 30), p2 = R.dec(0.1, 9.9, 1);
+        if (R.bool()) return qcm("Lequel de ces nombres est négatif ?", fmt(neg), ["+" + fmt(p1), fmt(p2), "0", fmt(-neg)],
+          { hint: "Un nombre négatif s'écrit avec le signe −.", why: `${fmt(neg)} s'écrit avec le signe − : il est négatif. Les autres sont positifs (ou nul pour 0).` });
+        return qcm("Lequel de ces nombres est positif ?", "+" + fmt(p1), [fmt(neg), fmt(-p2), fmt(-p1 - 1)],
+          { hint: "Un nombre positif s'écrit avec le signe + ou sans signe.", why: `+${fmt(p1)} = ${fmt(p1)} est positif ; les trois autres sont négatifs.` });
+      } },
+      { lv: [0, 2], skill: "Opposé", f: (R, d) => {
+        const a = R.sign() * R.pick([R.int(1, 50), R.dec(0.1, 20, 1), R.dec(0.01, 5, 2)]);
+        const o = { hint: "L'opposé a la même distance à zéro, avec le signe contraire.", why: `L'opposé de ${fmt(a)} est ${fmt(-a)} : ${fmt(a)} + ${par(-a)} = 0.` };
+        if (d >= 1) return num(`Quel est l'opposé de ${fmt(a)} ?`, -a, o);
+        return qcm(`Quel est l'opposé de ${fmt(a)} ?`, fmt(-a), [fmt(a), frac(1, fmt(Math.abs(a))), "0", fmt(clean(-a * 10))], o);
+      } },
+      { lv: [0, 1], skill: "Nombres relatifs en contexte", f: (R) => {
+        const cas = [
+          () => { const t = R.int(2, 15); return [`Ce matin, le thermomètre du camp indique ${t} degrés en dessous de zéro. Quel nombre relatif donne cette température, en °C ?`, -t, [t, "+" + t, -t / 10]]; },
+          () => { const p = R.int(5, 60); return [`Un plongeur se trouve à ${p} mètres sous le niveau de la mer. Quel nombre relatif donne son altitude, en mètres ?`, -p, [p, "+" + p, -p - 10]]; },
+          () => { const s = R.int(2, 9); return [`Le parking souterrain d'un hôtel a ${s} niveaux sous le rez-de-chaussée (niveau 0). Quel numéro porte le niveau le plus bas ?`, -s, [s, -s + 1, -s - 1]]; },
+          () => { const h = R.int(1000, 4800); return [`Le sommet d'une montagne est à ${fmt(h)} mètres au-dessus du niveau de la mer. Quel nombre relatif donne son altitude, en mètres ?`, h, [-h, "−" + fmt(h / 1000), 0]]; },
+        ];
+        const [t, a, w] = R.pick(cas)();
+        return qcm(t, fmt(a), w.map(x => (typeof x === "number" ? fmt(x) : x)), { hint: "Au-dessus de zéro : positif. En dessous de zéro : négatif.", why: `${a < 0 ? "En dessous" : "Au-dessus"} du niveau zéro, on utilise un nombre ${a < 0 ? "négatif" : "positif"} : ${fmt(a)}.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Lire une abscisse", f: (R, d) => {
+        if (d <= 1) {
+          const start = -R.int(3, 6), i = R.int(0, 8), val = start + i;
+          if (val === 0) return num("Quelle est l'abscisse du point A ?", 0, { fig: gradLine(start, 1, 1, 9, [{ i, name: "A" }], [0, 1, 2, 3, 4, 5, 6, 7, 8]), hint: "A est sur l'origine.", why: "A est sur la graduation 0 : son abscisse est 0." });
+          return qcm("Quelle est l'abscisse du point A ?", fmt(val), [fmt(-val), fmt(val + 1), fmt(val - 1), fmt(i)],
+            { fig: gradLine(start, 1, 1, 9, [{ i, name: "A" }], [0, -start]), hint: "Chaque graduation vaut 1. Repère où est le 0, puis compte vers la gauche ou vers la droite.", why: `A est à ${Math.abs(val)} graduation${Math.abs(val) > 1 ? "s" : ""} ${val < 0 ? "à gauche" : "à droite"} de 0 : son abscisse est ${fmt(val)}.` });
+        }
+        const step = d === 2 ? 1 : R.pick([1, 2]), sub = d === 2 ? 2 : R.pick([2, 4, 5]), nM = 5, start = -2 * step;
+        let i; do { i = R.int(0, (nM - 1) * sub); } while (i % sub === 0);
+        const val = clean(start + i * step / sub);
+        return num("Quelle est l'abscisse du point A ?", val, { fig: gradLine(start, step, sub, nM, [{ i, name: "A" }], [0, 1, 2, 3, 4]),
+          hint: `Entre deux grandes graduations, l'écart est de ${step}, partagé en ${sub} : que vaut une petite graduation ?`,
+          why: `Une petite graduation vaut ${fmt(step)} ÷ ${sub} = ${fmt(step / sub)}. A est à ${pl(i, "petite graduation").replace("petite graduations", "petites graduations")} de ${fmt(start)} : ${fmt(start)} + ${i} × ${fmt(step / sub)} = ${fmt(val)}.` });
+      } },
+      { lv: [0, 3], skill: "Comparer deux relatifs", f: (R, d) => {
+        const a = R.int(2, 9), b = R.int(a + 1, 15), x = d >= 2 ? R.dec(0.1, 0.9, 1) : 0;
+        const A = -(a + x), B = -b;
+        return qcm(`Quelle comparaison est vraie ?`, `${fmt(B)} ${lt} ${fmt(A)}`, [`${fmt(A)} ${lt} ${fmt(B)}`, `${fmt(B)} ${gt} ${fmt(A)}`, `${fmt(A)} = ${fmt(B)}`],
+          { hint: "Entre deux nombres négatifs, le plus petit est le plus éloigné de zéro.", why: `${fmt(A)} et ${fmt(B)} sont négatifs. ${fmt(B)} est plus loin de zéro, donc il est plus petit : ${fmt(B)} ${lt} ${fmt(A)}.` });
+      } },
+      { lv: [1, 3], skill: "Le plus petit / le plus grand", f: (R, d) => {
+        let v; do { v = R.sample([-12, -9, -7.5, -6, -4, -3.2, -2, -0.5, 0.5, 1, 3, 4.8, 7, 11], 4); } while (v.filter(x => x < 0).length < 2);
+        const big = R.bool(), ans = big ? Math.max(...v) : Math.min(...v);
+        return qcm(`Quel est le ${big ? "plus grand" : "plus petit"} de ces nombres : ${lst(v)} ?`, fmt(ans), v.filter(x => x !== ans).map(x => fmt(x)),
+          { hint: "Place mentalement les nombres sur une droite graduée : le plus petit est le plus à gauche.", why: `Rangés dans l'ordre croissant : ${lst(v.slice().sort((a, b) => a - b))}. Le ${big ? "plus grand" : "plus petit"} est ${fmt(ans)}.` });
+      } },
+      { lv: [1, 3], skill: "Ranger", f: (R) => {
+        const a = R.int(2, 6), b = R.int(a + 2, 12), c = R.int(1, 9), e = R.dec(0.1, 0.9, 1);
+        const v = [-b, -a, -a - e, c].map(clean), inc = v.slice().sort((x, y) => x - y);
+        const byDist = v.slice().sort((x, y) => Math.abs(x) - Math.abs(y));
+        const wrong1 = [-a, -a - e, -b, c], wrong2 = inc.slice().reverse();
+        return qcm(`Quel est le rangement dans l'ordre croissant de : ${lst(R.shuffle(v))} ?`, inc.map(x => fmt(x)).join(" " + lt + " "),
+          [byDist, wrong1, wrong2].map(w => w.map(x => fmt(x)).join(" " + lt + " ")),
+          { hint: "Ordre croissant : du plus petit au plus grand. Attention, −" + b + " est plus petit que −" + a + ".", why: `Le plus petit est le négatif le plus éloigné de zéro : ${inc.map(x => fmt(x)).join(" " + lt + " ")}.` });
+      } },
+      { lv: [1, 3], skill: "Lire des coordonnées", f: (R, d) => {
+        let x, y; do { x = R.int(-4, 4); y = R.int(-4, 4); } while (!x || !y || Math.abs(x) === Math.abs(y));
+        const o = { fig: repere([[x, y, "A"]]), hint: "On lit d'abord l'abscisse (axe horizontal), puis l'ordonnée (axe vertical).", why: `On descend (ou monte) de A jusqu'à l'axe horizontal : abscisse ${fmt(x)} ; on va jusqu'à l'axe vertical : ordonnée ${fmt(y)}. A${coord(x, y)}.` };
+        if (d >= 3 && R.bool()) return num("Quelle est l'ordonnée du point A ?", y, o);
+        return qcm("Quelles sont les coordonnées du point A ?", coord(x, y), [coord(y, x), coord(-x, y), coord(x, -y), coord(-y, -x)], o);
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Placer un point", f: (R) => {
+        const L = ["A", "B", "C", "D"]; let x, y; do { x = R.int(-4, 4); y = R.int(-4, 4); } while (!x || !y || Math.abs(x) === Math.abs(y));
+        const cand = [[x, y], [y, x], [-x, y], [x, -y]], sh = R.shuffle(cand.map((p, k) => k)), pts = sh.map((k, j) => [...cand[k], L[j]]);
+        const good = L[sh.indexOf(0)];
+        return qcm(`Quel point a pour coordonnées ${coord(x, y)} ?`, good, L.filter(l => l !== good),
+          { fig: repere(pts), hint: "Pars de l'origine : avance d'abord selon l'abscisse (horizontalement), puis selon l'ordonnée (verticalement).", why: `Le point ${good} est à l'abscisse ${fmt(x)} et à l'ordonnée ${fmt(y)}.` });
+      } },
+      { lv: [2, 4], skill: "Températures", f: (R) => {
+        const villes = R.sample(["Oslo", "Moscou", "Montréal", "Helsinki", "Oulan-Bator", "Reykjavik"], 4);
+        let t; do { t = villes.map(() => R.int(-18, 6)); } while (new Set(t).size < 4 || t.filter(x => x < 0).length < 3);
+        const tab = table([["Ville", ...villes], ["Température (°C)", ...t]]), cold = R.bool(), ans = cold ? Math.min(...t) : Math.max(...t), V = villes[t.indexOf(ans)];
+        return qcm(`Le tableau donne les températures relevées un matin de janvier. Quelle ville a eu la température la ${cold ? "plus basse" : "plus haute"} ?`, V, villes.filter(v => v !== V),
+          { fig: tab, hint: "Compare les températures comme des nombres relatifs : −15 est plus petit que −3.", why: `La température la ${cold ? "plus basse" : "plus haute"} est ${fmt(ans)} °C, à ${V}.` });
+      } },
+      { lv: [2, 4], skill: "Intercaler", f: (R) => {
+        const a = -R.int(1, 9), x = clean(a - R.int(1, 8) / 10), y = clean(x - 0.1), ans = clean((x + y) / 2);
+        return qcm(`Quel nombre est compris entre ${fmt(y)} et ${fmt(x)} ?`, fmt(ans), [fmt(clean(-ans)), fmt(clean(y - 0.05)), fmt(clean(x + 0.05))],
+          { hint: "Place les deux nombres sur une droite graduée : lequel est à gauche ? Cherche un nombre au centième entre les deux.", why: `${fmt(y)} ${lt} ${fmt(ans)} ${lt} ${fmt(x)}.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(2, 9), b = R.int(a + 1, 15), c = R.dec(0.1, 4.9, 1);
+        const cas = [
+          [`« ${fmt(-b)} est plus grand que ${fmt(-a)}, car ${b} est plus grand que ${a} »`, false, `C'est l'inverse : ${fmt(-b)} est plus loin de zéro, à gauche, donc ${fmt(-b)} ${lt} ${fmt(-a)}.`, "Place les deux nombres sur une droite graduée."],
+          [`« Tout nombre négatif est plus petit que tout nombre positif »`, true, "Les négatifs sont à gauche de zéro, les positifs à droite : c'est toujours vrai.", "Pense à la droite graduée."],
+          [`« L'opposé de ${fmt(-c)} est ${fmt(c)} »`, true, `${fmt(-c)} + ${fmt(c)} = 0 : ce sont bien des nombres opposés.`, "Que vaut la somme de deux nombres opposés ?"],
+          [`« L'opposé d'un nombre est toujours négatif »`, false, `L'opposé de ${fmt(-a)} est ${fmt(a)}, qui est positif.`, `Cherche l'opposé de ${fmt(-a)}.`],
+          [`« Le point A${coord(a, -b)} et le point B${coord(-b, a)} sont confondus »`, false, "L'ordre compte : l'abscisse vient d'abord. Ces deux points sont différents.", "Dans quel ordre écrit-on les coordonnées ?"],
+          [`« 0 est plus grand que ${fmt(-c)} »`, true, `${fmt(-c)} est négatif, donc plus petit que 0.`, "Où est placé un nombre négatif par rapport à 0 ?"],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement pour les nombres entiers"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Compter des entiers", f: (R, d) => {
+        const a = -R.int(2, 9), b = R.int(1, 9), n = b - a - 1;
+        if (d >= 4 && R.bool()) { const k = R.int(3, 12);
+          return num(`Combien de nombres entiers relatifs ont une distance à zéro strictement inférieure à ${k} ?`, 2 * k - 1,
+            { hint: "Pense aux négatifs, aux positifs… et à zéro.", why: `Ce sont les entiers de ${fmt(-(k - 1))} à ${k - 1} : ${k - 1} négatifs, ${k - 1} positifs et 0, soit ${2 * k - 1} nombres.` }); }
+        return num(`Combien y a-t-il de nombres entiers strictement compris entre ${fmt(a)} et ${fmt(b)} ?`, n,
+          { hint: "Écris-les : n'oublie pas zéro, et n'inclus pas les bornes.", why: `De ${fmt(a + 1)} à ${b - 1} : ${-a - 1} négatifs, zéro, et ${b - 1} positifs, soit ${n} nombres.` });
+      } },
+      { lv: [3, 5], skill: "Distance sur la droite graduée", f: (R) => {
+        const a = -R.int(1, 12), b = R.int(1, 12);
+        return num(`Sur une droite graduée, A a pour abscisse ${fmt(a)} et B a pour abscisse ${fmt(b)}. Combien d'unités séparent A et B ?`, b - a,
+          { unit: "unités", hint: "Compte de A jusqu'à 0, puis de 0 jusqu'à B.", why: `De ${fmt(a)} à 0 : ${pl(-a, "unité")} ; de 0 à ${b} : ${pl(b, "unité")}. En tout ${-a} + ${b} = ${b - a}.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Point mystère", f: (R) => {
+        let x, y; do { x = R.int(-4, 4); y = R.int(-4, 4); } while (!x || !y || x === y || x === -y);
+        const t = `A a pour coordonnées ${coord(x, y)}. Le point M a pour abscisse l'opposé de l'abscisse de A, et pour ordonnée l'opposé de l'ordonnée de A. Quelles sont les coordonnées de M ?`;
+        return qcm(t, coord(-x, -y), [coord(-y, -x), coord(-x, y), coord(x, -y), coord(y, x)],
+          { hint: "Prends l'opposé de chaque coordonnée, sans changer leur ordre.", why: `L'opposé de ${fmt(x)} est ${fmt(-x)}, celui de ${fmt(y)} est ${fmt(-y)} : M${coord(-x, -y)}.` });
+      } },
+      { lv: [4, 5], skill: "Variation de température", f: (R, d) => {
+        const t0 = R.int(-6, 4), up = R.int(3, 9), down = R.int(up + 2, up + 12), t1 = t0 + up, t2 = t1 - down;
+        if (d === 5) return num(`À 6 h, il fait ${fmt(t0)} °C au refuge. La température monte de ${up} °C jusqu'à midi, puis baisse de ${down} °C pendant la nuit. Quelle est la température finale ?`, t2,
+          { unit: "°C", hint: "Avance de " + up + " vers la droite sur la droite graduée, puis recule de " + down + ".", why: `${fmt(t0)} + ${up} = ${fmt(t1)} ; puis ${fmt(t1)} − ${down} = ${fmt(t2)} °C.` });
+        return num(`Il fait ${fmt(t1)} °C. La température baisse de ${down} °C. Quelle est la nouvelle température ?`, t2,
+          { unit: "°C", hint: "Sur la droite graduée, recule de " + down + " graduations.", why: `${fmt(t1)} − ${down} = ${fmt(t2)} °C.` });
+      } },
+      { lv: [5, 5], skill: "Défi : le nombre caché", f: (R) => {
+        const a = R.int(3, 9), b = R.int(1, a - 1);
+        return num(`Je suis un nombre entier négatif. Ma distance à zéro est comprise entre ${b} et ${a + 2} (exclus), et je suis plus grand que ${fmt(-a)}. Je suis le plus petit nombre possible. Qui suis-je ?`, -(a - 1),
+          { hint: "Liste les entiers négatifs plus grands que " + fmt(-a) + ", puis vérifie leur distance à zéro.", why: `Les candidats sont plus grands que ${fmt(-a)} : de ${fmt(-(a - 1))} à ${fmt(-(b + 1))}. Le plus petit est ${fmt(-(a - 1))}.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · OPÉRATIONS SUR LES NOMBRES RELATIFS
+  // =================================================================
+  chapter("5e", "Opérations sur les nombres relatifs", polish({
+    lesson: [
+      "Pour additionner deux nombres relatifs de même signe, on garde ce signe et on additionne les distances à zéro : (−3) + (−5) = −8.",
+      "Pour additionner deux nombres relatifs de signes contraires, on prend le signe de celui qui a la plus grande distance à zéro, et on soustrait les distances à zéro : (−7) + (+4) = −3.",
+      "Soustraire un nombre relatif, c'est additionner son opposé : 5 − (−3) = 5 + 3 = 8 et (−2) − 6 = (−2) + (−6) = −8.",
+      "Pour simplifier l'écriture d'une somme, on transforme les soustractions en additions puis on supprime les parenthèses et les signes + inutiles : (+4) + (−9) − (−2) = 4 − 9 + 2.",
+      "Pour calculer une longue somme, on peut regrouper les termes positifs d'un côté et les termes négatifs de l'autre.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Somme d'opposés", f: (R) => {
+        const a = nz(R, -40, 40);
+        return qcm(`Combien vaut ${sp(a)} + ${sp(-a)} ?`, "0", [fmt(2 * a), fmt(-2 * a), fmt(a)],
+          { hint: `${fmt(a)} et ${fmt(-a)} sont des nombres opposés.`, why: "La somme de deux nombres opposés est toujours égale à 0." });
+      } },
+      { lv: [0, 2], skill: "Addition de même signe", f: (R, d) => {
+        const s = d === 0 ? -1 : R.sign(), a = s * R.int(1, 30), b = s * R.int(1, 30), e = a + b;
+        const o = { hint: "Même signe : on garde le signe et on additionne les distances à zéro.", why: `Les deux nombres sont ${s < 0 ? "négatifs" : "positifs"} : ${sp(a)} + ${sp(b)} = ${fmt(e)}.` };
+        if (d >= 1) return num(`Calcule ${sp(a)} + ${sp(b)}.`, e, o);
+        return qcm(`Combien vaut ${sp(a)} + ${sp(b)} ?`, fmt(e), [fmt(-e), fmt(a - b), fmt(b - a)], o);
+      } },
+      { lv: [0, 2], skill: "Addition de signes contraires", f: (R, d) => {
+        let a, b; do { a = nz(R, -30, 30); b = nz(R, -30, 30); } while (Math.sign(a) === Math.sign(b) || Math.abs(a) === Math.abs(b));
+        const e = a + b;
+        const o = { hint: "Signes contraires : on soustrait les distances à zéro et on garde le signe du nombre le plus éloigné de zéro.", why: `${Math.abs(a) > Math.abs(b) ? fmt(a) : fmt(b)} est le plus éloigné de zéro, donc le résultat est ${e < 0 ? "négatif" : "positif"} : ${sp(a)} + ${sp(b)} = ${fmt(e)}.` };
+        if (d >= 1) return num(`Calcule ${sp(a)} + ${sp(b)}.`, e, o);
+        return qcm(`Combien vaut ${sp(a)} + ${sp(b)} ?`, fmt(e), [fmt(-e), fmt(Math.sign(e) * (Math.abs(a) + Math.abs(b))), fmt(-Math.sign(e) * (Math.abs(a) + Math.abs(b)))], o);
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Soustraire, c'est ajouter l'opposé", f: (R) => {
+        const a = nz(R, -15, 15), b = nz(R, -15, 15);
+        return qcm(`Quelle écriture est égale à ${sp(a)} − ${sp(b)} ?`, `${sp(a)} + ${sp(-b)}`, [`${sp(a)} + ${sp(b)}`, `${sp(-a)} + ${sp(b)}`, `${sp(-a)} + ${sp(-b)}`],
+          { hint: "Soustraire un nombre, c'est additionner son opposé.", why: `L'opposé de ${fmt(b)} est ${fmt(-b)}, donc ${sp(a)} − ${sp(b)} = ${sp(a)} + ${sp(-b)}.` });
+      } },
+      { lv: [1, 3], skill: "Soustraction", f: (R, d) => {
+        const a = nz(R, -25, 25), b = nz(R, -25, 25), e = a - b;
+        const o = { hint: "Transforme d'abord la soustraction en addition de l'opposé.", why: `${sp(a)} − ${sp(b)} = ${sp(a)} + ${sp(-b)} = ${fmt(e)}.` };
+        if (d >= 2) return num(`Calcule ${sp(a)} − ${sp(b)}.`, e, o);
+        return qcm(`Combien vaut ${sp(a)} − ${sp(b)} ?`, fmt(e), [fmt(a + b), fmt(-e), fmt(-a - b)], o);
+      } },
+      { lv: [0, 3], skill: "Simplifier l'écriture", f: (R) => {
+        const a = nz(R, -9, 9), b = nz(R, -9, 9), c = nz(R, -9, 9);
+        const t = (x, first) => (first ? fmt(x) : x < 0 ? "− " + fmt(-x) : "+ " + fmt(x));
+        const good = `${t(a, 1)} ${t(b)} ${t(-c)}`, w1 = `${t(a, 1)} ${t(b)} ${t(c)}`, w2 = `${t(a, 1)} ${t(-b)} ${t(-c)}`, w3 = `${t(-a, 1)} ${t(b)} ${t(c)}`;
+        return qcm(`Quelle est l'écriture simplifiée de ${sp(a)} + ${sp(b)} − ${sp(c)} ?`, good, [w1, w2, w3],
+          { hint: "Transforme la soustraction en addition de l'opposé, puis enlève les parenthèses.", why: `${sp(a)} + ${sp(b)} − ${sp(c)} = ${sp(a)} + ${sp(b)} + ${sp(-c)} = ${good}.` });
+      } },
+      { lv: [2, 4], skill: "Somme de plusieurs relatifs", f: (R) => {
+        const v = [nz(R, -12, 12), nz(R, -12, 12), nz(R, -12, 12), nz(R, -12, 12)], P = sum(v.filter(x => x > 0)), N = sum(v.filter(x => x < 0)), e = sum(v);
+        return num(`Calcule ${v.map((x, i) => (i === 0 ? fmt(x) : x < 0 ? "− " + fmt(-x) : "+ " + fmt(x))).join(" ")}.`, e,
+          { hint: "Regroupe les termes positifs d'un côté, les termes négatifs de l'autre.", why: `Positifs : ${fmt(P)} ; négatifs : ${fmt(N)}. Donc ${fmt(P)} ${N < 0 ? "− " + fmt(-N) : "+ 0"} = ${fmt(e)}.` });
+      } },
+      { lv: [2, 3], skill: "Avec des décimaux", f: (R) => {
+        const a = R.sign() * R.dec(0.5, 9.9, 1), b = R.sign() * R.dec(0.5, 9.9, 1), sub = R.bool(), e = clean(sub ? a - b : a + b);
+        return num(`Calcule ${sp(a)} ${sub ? "−" : "+"} ${sp(b)}.`, e,
+          { hint: sub ? "Soustraire, c'est ajouter l'opposé." : "Regarde si les deux nombres ont le même signe.", why: sub ? `${sp(a)} − ${sp(b)} = ${sp(a)} + ${sp(clean(-b))} = ${fmt(e)}.` : `${sp(a)} + ${sp(b)} = ${fmt(e)}.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Écart de températures", f: (R) => {
+        const lo = R.int(-20, -1), hi = R.int(1, 25), V = R.pick(["Au sommet du Mont Blanc", "À Moscou", "Dans le désert de Gobi", "À Montréal"]);
+        return num(`${V}, la température la plus basse de la journée est ${fmt(lo)} °C et la plus haute est ${fmt(hi)} °C. Quel est l'écart entre ces deux températures ?`, hi - lo,
+          { unit: "°C", hint: "L'écart se calcule par une soustraction : la plus haute moins la plus basse.", why: `${fmt(hi)} − ${sp(lo)} = ${fmt(hi)} + ${fmt(-lo)} = ${fmt(hi - lo)} °C.` });
+      } },
+      { lv: [2, 4], skill: "Plongée", f: (R) => {
+        const p = R.int(10, 40), m = R.int(3, p - 3);
+        return num(`Un plongeur est à ${fmt(-p)} m (sous le niveau de la mer). Il remonte de ${m} m. À quelle altitude se trouve-t-il maintenant ?`, -p + m,
+          { unit: "m", hint: "Remonter, c'est ajouter.", why: `${fmt(-p)} + ${m} = ${fmt(-p + m)} m.` });
+      } },
+      { lv: [2, 4], skill: "Ascenseur", f: (R) => {
+        const a = -R.int(1, 4), b = R.int(2, 12);
+        return num(`Un ascenseur part du niveau ${fmt(a)} (parking) et monte jusqu'au niveau ${b}. De combien de niveaux est-il monté ?`, b - a,
+          { unit: "niveaux", hint: "Calcule l'arrivée moins le départ.", why: `${b} − ${sp(a)} = ${b} + ${-a} = ${b - a} niveaux.` });
+      } },
+      { lv: [2, 4], skill: "Compte en banque", f: (R) => {
+        const s = R.int(20, 120), d1 = R.int(s + 10, s + 150), c = R.int(15, 90), e = s - d1 + c;
+        return num(`Le compte de ${R.name()} affiche ${s} €. Un achat de ${d1} € est débité, puis ${c} € sont versés sur le compte. Quel est le nouveau solde du compte ?`, e,
+          { unit: "€", hint: "Un achat se soustrait, une recette s'ajoute. Le solde peut devenir négatif.", why: `${s} − ${d1} = ${fmt(s - d1)} ; puis ${fmt(s - d1)} + ${c} = ${fmt(e)} €.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(2, 9), b = R.int(a + 1, 15);
+        const cas = [
+          [`« (−${a}) + (−${b}) = ${b - a} »`, false, `Les deux nombres sont négatifs : on garde le signe − et on additionne : (−${a}) + (−${b}) = −${a + b}.`, "Les deux nombres ont-ils le même signe ?"],
+          [`« ${a} − ${b} = −${b - a} »`, true, `${a} − ${b} = ${a} + (−${b}) = −${b - a}.`, "Soustraire, c'est ajouter l'opposé."],
+          [`« ${a} − (−${b}) = ${a - b} »`, false, `Soustraire −${b}, c'est ajouter ${b} : ${a} − (−${b}) = ${a} + ${b} = ${a + b}.`, "Quel est l'opposé de −" + b + " ?"],
+          [`« La somme de deux nombres négatifs est toujours négative »`, true, "On garde le signe − et on additionne les distances à zéro : le résultat est négatif.", "Teste avec deux exemples."],
+          [`« La somme d'un nombre positif et d'un nombre négatif est toujours négative »`, false, `Contre-exemple : ${b} + (−${a}) = ${b - a}, qui est positif.`, "Cherche un contre-exemple."],
+          [`« Soustraire un nombre négatif fait augmenter le résultat »`, true, `Soustraire −${a}, c'est ajouter ${a} : le résultat augmente.`, "Soustraire −" + a + ", c'est ajouter quoi ?"],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement pour les nombres entiers"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Addition à trou", f: (R) => {
+        const a = nz(R, -20, 20), b = nz(R, -20, 20), c = a + b;
+        return num(`Quel nombre faut-il écrire à la place des pointillés : ${sp(a)} + … = ${fmt(c)} ?`, b,
+          { hint: "Pour compléter une addition à trou, on fait une soustraction.", why: `… = ${fmt(c)} − ${sp(a)} = ${fmt(c)} + ${sp(-a)} = ${fmt(b)}.` });
+      } },
+      { lv: [3, 5], skill: "Distance entre deux nombres", f: (R) => {
+        const a = R.int(-30, -2), b = R.int(-25, 30);
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        if (lo === hi) return num(`Calcule ${fmt(a)} − ${sp(a)}.`, 0, { hint: "Un nombre moins lui-même…", why: "Un nombre moins lui-même vaut 0." });
+        return num(`Sur une frise chronologique graduée en années, un événement est placé à l'abscisse ${fmt(lo)} et un autre à l'abscisse ${fmt(hi)}. Combien d'années séparent ces deux événements ?`, hi - lo,
+          { unit: "ans", hint: "Écart = plus grand − plus petit.", why: `${fmt(hi)} − ${sp(lo)} = ${fmt(hi - lo)} ans.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Carré magique", f: (R) => {
+        // carré magique 3×3 de somme 3m : m au centre
+        const m = R.int(-4, 2), a = R.int(1, 3), b = R.int(a + 1, 4);
+        const M = [[m + a, m - a - b, m + b], [m - a + b, m, m + a - b], [m - b, m + a + b, m - a]];
+        const S3 = 3 * m, i = R.int(0, 2), j = R.int(0, 2), ans = M[i][j], show = M.map((row, r) => row.map((v, c) => (r === i && c === j ? "?" : fmt(v))));
+        return num(`Dans ce carré magique, la somme de chaque ligne, de chaque colonne et de chaque diagonale est la même. Quel nombre remplace le point d'interrogation ?`, ans,
+          { fig: table(show, { head: false }), hint: "Calcule d'abord la somme d'une ligne ou d'une colonne complète.", why: `La somme magique est ${fmt(S3)}. Dans la ligne du « ? », on complète : ? = ${fmt(ans)}.` });
+      } },
+      { lv: [4, 5], skill: "Programme de calcul", f: (R) => {
+        const x = nz(R, -9, 9), a = R.int(3, 12), b = R.int(5, 20), c = nz(R, -10, 10), e = x - a - b - c;
+        return num(`Programme : « Choisis un nombre. Soustrais ${a}. Soustrais encore ${b}. Soustrais ${sp(c)}. » Quel résultat obtient-on en partant de ${fmt(x)} ?`, e,
+          { hint: "Effectue les étapes une par une, en transformant chaque soustraction en addition de l'opposé.", why: `${fmt(x)} − ${a} = ${fmt(x - a)} ; ${fmt(x - a)} − ${b} = ${fmt(x - a - b)} ; ${fmt(x - a - b)} − ${sp(c)} = ${fmt(e)}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : tableau de scores", f: (R) => {
+        const n = R.names(1)[0], v = [nz(R, -15, 15), nz(R, -15, 15), nz(R, -15, 15)], target = R.int(-5, 12), last = target - sum(v);
+        return num(`Dans un jeu, ${n} a obtenu ${lst(v)} points aux trois premières manches. Combien de points faut-il obtenir à la quatrième manche pour finir avec un total de ${fmt(target)} points ?`, last,
+          { unit: "points", hint: "Calcule le total des trois premières manches, puis complète l'addition à trou.", why: `Total actuel : ${fmt(sum(v))}. Il faut ${fmt(target)} − ${sp(sum(v))} = ${fmt(last)} points.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · CALCUL NUMÉRIQUE
+  // =================================================================
+  chapter("5e", "Calcul numérique", polish({
+    lesson: [
+      "Dans un calcul sans parenthèses, on effectue d'abord les multiplications et les divisions, puis les additions et les soustractions, de gauche à droite. Les calculs entre parenthèses sont prioritaires.",
+      "Une somme est le résultat d'une addition (ses nombres sont des termes) ; un produit est le résultat d'une multiplication (ses nombres sont des facteurs). La nature d'un calcul est donnée par la dernière opération effectuée.",
+      "Distributivité : k × (a + b) = k × a + k × b et k × (a − b) = k × a − k × b. Par exemple, 27 × 99 = 27 × 100 − 27 × 1.",
+      "Dans la division euclidienne de a par b, a = b × q + r avec r " + lt + " b. Si r = 0, a est un multiple de b, b est un diviseur de a, et a est divisible par b.",
+      "Un nombre est divisible par 3 (ou par 9) si la somme de ses chiffres est divisible par 3 (ou par 9). Il est divisible par 2 s'il se termine par 0, 2, 4, 6 ou 8, par 5 s'il se termine par 0 ou 5, par 10 s'il se termine par 0.",
+      "Le carré de a est a² = a × a ; le cube de a est a³ = a × a × a. Diviser par un décimal : 1,5 ÷ 0,3 = 15 ÷ 3 = 5.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Somme ou produit", f: (R) => {
+        const a = R.int(2, 9), b = R.int(2, 9), c = R.int(2, 9);
+        const cas = [[`${a} + ${b} × ${c}`, "Une somme"], [`${a} × (${b} + ${c})`, "Un produit"], [`(${a} + ${b}) × ${c}`, "Un produit"], [`${a} × ${b} − ${c}`, "Une différence"], [`${a} − ${b} ÷ ${c}`, "Une différence"]];
+        const [e, ans] = R.pick(cas);
+        return qcm(`Quelle est la nature de l'expression ${e} ?`, ans, ["Une somme", "Un produit", "Une différence", "Un quotient"].filter(x => x !== ans),
+          { hint: "Cherche l'opération que l'on effectue en dernier, en respectant les priorités.", why: `Dans ${e}, la dernière opération effectuée donne : ${ans.toLowerCase()}.` });
+      } },
+      { lv: [0, 2], skill: "Priorités", f: (R, d) => {
+        const a = R.int(2, 20), b = R.int(2, 9), c = R.int(2, 9), k = R.int(0, 2);
+        let e, v, w, why;
+        if (k === 0) { e = `${a} + ${b} × ${c}`; v = a + b * c; w = (a + b) * c; why = `${b} × ${c} = ${b * c} d'abord, puis ${a} + ${b * c} = ${v}.`; }
+        else if (k === 1) { const p = b * c + R.int(1, 9); e = `${p} − ${b} × ${c}`; v = p - b * c; w = (p - b) * c; why = `${b} × ${c} = ${b * c} d'abord, puis ${p} − ${b * c} = ${v}.`; }
+        else { const q = b * c; e = `${a} + ${q} ÷ ${b}`; v = a + c; w = (a + q) / b; why = `${q} ÷ ${b} = ${c} d'abord, puis ${a} + ${c} = ${v}.`; }
+        const o = { hint: "La multiplication et la division sont prioritaires sur l'addition et la soustraction.", why };
+        if (d >= 1) return num(`Calcule ${e}.`, v, o);
+        return qcm(`Combien vaut ${e} ?`, fmt(v), [fmt(w), fmt(v + 1), fmt(v * 2)], o);
+      } },
+      { lv: [0, 1], skill: "Vocabulaire : multiples et diviseurs", f: (R) => {
+        const a = R.int(3, 9), k = R.int(3, 12), n = a * k;
+        return qcm(`Comme ${n} = ${a} × ${k}, que peut-on dire ?`, `${n} est un multiple de ${a}`, [`${n} est un diviseur de ${a}`, `${a} est un multiple de ${n}`, `${n} est divisible par ${a + 1}`],
+          { hint: "Le multiple est le plus grand des deux nombres (le résultat).", why: `${n} = ${a} × ${k} : ${n} est un multiple de ${a}, ${a} est un diviseur de ${n}, et ${n} est divisible par ${a}.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [1, 3], skill: "Parenthèses", f: (R, d) => {
+        const a = R.int(2, 9), b = R.int(2, 9), c = R.int(2, 9), e = R.int(1, 9);
+        const v = a * (b + c) - e;
+        return num(`Calcule ${a} × (${b} + ${c}) − ${e}.`, v,
+          { hint: "Commence par le calcul entre parenthèses, puis la multiplication.", why: `${b} + ${c} = ${b + c} ; ${a} × ${b + c} = ${a * (b + c)} ; ${a * (b + c)} − ${e} = ${v}.` });
+      } },
+      { lv: [1, 3], skill: "Division euclidienne", f: (R, d) => {
+        const b = R.int(3, 12), q = R.int(4, 25), r = R.int(1, b - 1), a = b * q + r, askR = R.bool();
+        return num(`Dans la division euclidienne de ${a} par ${b}, quel est le ${askR ? "reste" : "quotient"} ?`, askR ? r : q,
+          { hint: `Cherche le plus grand multiple de ${b} inférieur ou égal à ${a}.`, why: `${a} = ${b} × ${q} + ${r}, avec ${r} ${lt} ${b} : le quotient est ${q} et le reste ${r}.` });
+      } },
+      { lv: [0, 3], skill: "Divisibilité par 3 et 9", f: (R) => {
+        const nine = R.bool(), dv = nine ? 9 : 3; let ok, ns;
+        do { ok = dv * R.int(30, 1100); ns = [ok + 1, ok + 2, ok - 1 + (nine ? 3 : 0)].filter(x => x % dv); } while (ns.length < 3 || String(ok).split("").some(c => c === "x"));
+        const ds = n => String(n).split("").join(" + ");
+        return qcm(`Lequel de ces nombres est divisible par ${dv} ?`, fmt(ok), ns.map(x => fmt(x)),
+          { hint: `Calcule la somme des chiffres de chaque nombre.`, why: `${ds(ok)} = ${sum(String(ok).split("").map(Number))}, qui est divisible par ${dv} : ${fmt(ok)} est divisible par ${dv}.` });
+      } },
+      { lv: [0, 3], skill: "Carrés et cubes", f: (R, d) => {
+        const k = R.int(0, 2);
+        if (k === 0) { const n = R.int(2, 12); return qcm(`Combien vaut ${sq(n)} ?`, fmt(n * n), [fmt(2 * n), fmt(n + 2), fmt(n * n * n)], { hint: `${sq(n)} = ${n} × ${n}.`, why: `${sq(n)} = ${n} × ${n} = ${n * n}.` }); }
+        if (k === 1) { const n = R.pick([2, 3, 4, 5, 10]); return num(`Calcule ${cube(n)}.`, n ** 3, { hint: `${cube(n)} = ${n} × ${n} × ${n}.`, why: `${cube(n)} = ${n} × ${n} × ${n} = ${n ** 3}.` }); }
+        const a = R.int(2, 6), b = R.int(2, 9), v = a * a + b;
+        return num(`Calcule ${sq(a)} + ${b}.`, v, { hint: "Le carré est prioritaire sur l'addition.", why: `${sq(a)} = ${a * a}, puis ${a * a} + ${b} = ${v}.` });
+      } },
+      { lv: [1, 3], skill: "Diviser par un décimal", f: (R) => {
+        const b = R.int(2, 9), q = R.int(2, 12), k = R.pick([10, 100]), B = b / k, A = clean(b * q / k);
+        return qcm(`Combien vaut ${fmt(A)} ÷ ${fmt(B)} ?`, fmt(q), [fmt(q / 10), fmt(q * 10), fmt(clean(A * B))],
+          { hint: `Multiplie le dividende et le diviseur par ${k} pour obtenir un diviseur entier.`, why: `${fmt(A)} ÷ ${fmt(B)} = ${fmt(A * k)} ÷ ${b} = ${q}.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Distributivité astucieuse", f: (R, d) => {
+        const k = R.int(0, 2);
+        if (k === 0) { const a = R.int(12, 48), n = R.pick([99, 101, 98, 102]); return num(`Calcule astucieusement ${a} × ${n}.`, a * n,
+          { hint: `${n} = 100 ${n < 100 ? "−" : "+"} ${Math.abs(100 - n)}.`, why: `${a} × ${n} = ${a} × 100 ${n < 100 ? "−" : "+"} ${a} × ${Math.abs(100 - n)} = ${a * 100} ${n < 100 ? "−" : "+"} ${a * Math.abs(100 - n)} = ${a * n}.` }); }
+        if (k === 1) { const a = R.dec(1.1, 9.9, 1), b = R.dec(0.1, 0.9, 1), c = clean(1 - b); return num(`Calcule astucieusement ${fmt(a)} × ${fmt(b)} + ${fmt(a)} × ${fmt(c)}.`, a,
+          { hint: `${fmt(a)} est un facteur commun aux deux produits.`, why: `${fmt(a)} × ${fmt(b)} + ${fmt(a)} × ${fmt(c)} = ${fmt(a)} × (${fmt(b)} + ${fmt(c)}) = ${fmt(a)} × 1 = ${fmt(a)}.` }); }
+        const a = R.int(3, 9), b = R.int(11, 40), c = R.int(2, 9);
+        return qcm(`Quelle expression est égale à ${a} × (${b} + ${c}) ?`, `${a} × ${b} + ${a} × ${c}`, [`${a} × ${b} + ${c}`, `${a} + ${b} × ${c}`, `${a} × ${b} × ${c}`],
+          { hint: "Le facteur " + a + " multiplie chaque terme de la parenthèse.", why: `Distributivité : ${a} × (${b} + ${c}) = ${a} × ${b} + ${a} × ${c} = ${a * (b + c)}.` });
+      } },
+      { lv: [2, 4], skill: "Traduire en une expression", f: (R) => {
+        const p = R.dec(1.2, 4.8, 1), n = R.int(3, 8), q = R.dec(0.5, 2.5, 1), m = R.int(2, 6), tot = clean(n * p + m * q), nm = R.name();
+        return qcm(`${nm} achète ${n} cahiers à ${fmt(p, 2)} € et ${m} stylos à ${fmt(q, 2)} €. Quelle expression donne le prix total ?`, `${n} × ${fmt(p)} + ${m} × ${fmt(q)}`,
+          [`${n} × (${fmt(p)} + ${m}) × ${fmt(q)}`, `(${n} + ${m}) × (${fmt(p)} + ${fmt(q)})`, `${n} + ${fmt(p)} × ${m} + ${fmt(q)}`],
+          { hint: "Calcule le prix des cahiers, le prix des stylos, puis additionne.", why: `Prix des cahiers : ${n} × ${fmt(p)} ; prix des stylos : ${m} × ${fmt(q)}. Total : ${n} × ${fmt(p)} + ${m} × ${fmt(q)} = ${fmt(tot, 2)} €.` });
+      } },
+      { lv: [2, 4], skill: "Problème de partage", f: (R) => {
+        const b = R.pick([4, 6, 8, 9, 12]), q = R.int(5, 20), r = R.int(1, b - 1), a = b * q + r, ask = R.int(0, 1);
+        if (ask === 0) return num(`On range ${a} œufs dans des boîtes de ${b}. Combien de boîtes faut-il pour ranger tous les œufs ?`, q + 1,
+          { unit: "boîtes", hint: "Fais la division euclidienne, puis réfléchis : que faire des œufs restants ?", why: `${a} = ${b} × ${q} + ${r} : ${q} boîtes pleines et ${r} œuf${r > 1 ? "s" : ""} restant${r > 1 ? "s" : ""}, donc il faut ${q + 1} boîtes.` });
+        return num(`${a} élèves partent en sortie. Chaque minibus emmène ${b} élèves. Combien d'élèves seront dans le minibus qui n'est pas complet ?`, r,
+          { unit: "élèves", hint: "C'est le reste de la division euclidienne.", why: `${a} = ${b} × ${q} + ${r} : ${q} minibus complets et ${r} élève${r > 1 ? "s" : ""} dans le dernier.` });
+      } },
+      { lv: [2, 4], skill: "Diviseurs", f: (R) => {
+        const n = R.pick([12, 18, 20, 24, 28, 30, 36, 40, 42, 45, 48]), dv = []; for (let i = 1; i <= n; i++) if (n % i === 0) dv.push(i);
+        return num(`Combien le nombre ${n} a-t-il de diviseurs ?`, dv.length,
+          { hint: "Cherche les produits égaux à " + n + " : 1 × " + n + ", 2 × …", why: `Les diviseurs de ${n} sont : ${dv.join(" ; ")}, soit ${dv.length} diviseurs.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(2, 9), b = R.int(2, 9), c = R.int(2, 9);
+        const cas = [
+          [`« ${a} + ${b} × ${c} = ${(a + b) * c} »`, false, `La multiplication est prioritaire : ${a} + ${b} × ${c} = ${a} + ${b * c} = ${a + b * c}.`, "Quelle opération est prioritaire ?"],
+          [`« ${sq(a)} = ${2 * a} »`, a === 2, a === 2 ? `${sq(2)} = 2 × 2 = 4 = 2 × 2 : par hasard, c'est vrai pour 2.` : `${sq(a)} = ${a} × ${a} = ${a * a}, et non ${a} × 2.`, "Que signifie le carré d'un nombre ?"],
+          [`« ${a * 9 * 11} est divisible par 9 »`, true, `La somme des chiffres de ${a * 99} est divisible par 9.`, "Calcule la somme des chiffres."],
+          [`« ${a} × (${b} + ${c}) = ${a} × ${b} + ${c} »`, false, `Le facteur ${a} multiplie les deux termes : ${a} × ${b} + ${a} × ${c} = ${a * (b + c)}.`, "Développe correctement."],
+          [`« Tout multiple de 9 est un multiple de 3 »`, true, "9 = 3 × 3, donc un multiple de 9 s'écrit 9 × k = 3 × (3 × k) : c'est un multiple de 3.", "9 est-il lui-même un multiple de 3 ?"],
+          [`« Tout multiple de 3 est un multiple de 9 »`, false, "Contre-exemple : 6 est un multiple de 3 mais pas de 9.", "Cherche un contre-exemple."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement pour les nombres pairs"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Calcul à étapes", f: (R) => {
+        const a = R.int(2, 6), b = R.int(2, 5), c = R.int(2, 9), e = R.int(2, 5), v = (a * b + c) * e - b * b;
+        return num(`Calcule (${a} × ${b} + ${c}) × ${e} − ${sq(b)}.`, v,
+          { hint: "Parenthèses d'abord (avec la multiplication à l'intérieur), puis la puissance, puis la multiplication, et enfin la soustraction.", why: `${a} × ${b} + ${c} = ${a * b + c} ; ${a * b + c} × ${e} = ${(a * b + c) * e} ; ${sq(b)} = ${b * b} ; ${(a * b + c) * e} − ${b * b} = ${v}.` });
+      } },
+      { lv: [3, 5], skill: "Chiffre manquant", f: (R) => {
+        const dv = R.pick([3, 9]); let a, b, opts;
+        do { a = R.int(1, 9); b = R.int(0, 9); opts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(x => (a + x + b) % dv === 0); } while (dv === 9 ? opts.length !== 1 && opts.length !== 2 : opts.length < 3);
+        const ans = Math.min(...opts);
+        return num(`On veut que le nombre ${a}…${b} (trois chiffres) soit divisible par ${dv}. Quel est le plus petit chiffre possible à la place des pointillés ?`, ans,
+          { hint: `La somme ${a} + … + ${b} doit être divisible par ${dv}.`, why: `${a} + ${ans} + ${b} = ${a + ans + b}, divisible par ${dv}. Le nombre ${a}${ans}${b} convient (chiffres possibles : ${opts.join(", ")}).` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Problème à étapes", f: (R) => {
+        const n = R.int(18, 30), pr = R.int(8, 15), bus = R.int(150, 400), ac = R.int(2, 4), par = n + ac, tot = n * pr + bus, each = tot / n;
+        if (!Number.isInteger(each * 100)) return num(`Une classe de ${n} élèves visite un musée. L'entrée coûte ${pr} € par élève et le car coûte ${bus} €. Quel est le coût total ?`, tot,
+          { unit: "€", hint: "Prix des entrées + prix du car.", why: `${n} × ${pr} + ${bus} = ${n * pr} + ${bus} = ${tot} €.` });
+        return num(`Une classe de ${n} élèves visite un musée. L'entrée coûte ${pr} € par élève et le car coûte ${bus} €, partagé entre les élèves. Combien chaque élève doit-il payer ?`, each,
+          { unit: "€", tol: 0.005, shown: fmt(each, 2) + " €", hint: "Calcule le coût total, puis divise par le nombre d'élèves.", why: `Total : ${n} × ${pr} + ${bus} = ${tot} €. Par élève : ${tot} ÷ ${n} = ${fmt(each, 2)} €.` });
+      } },
+      { lv: [4, 5], skill: "Plus petit multiple commun", f: (R) => {
+        const [a, b] = R.pick([[4, 6], [6, 8], [6, 9], [8, 12], [10, 15], [12, 18], [9, 12], [6, 10]]), m = ppcm(a, b);
+        return num(`Deux phares s'allument en même temps. Le premier s'allume toutes les ${a} secondes, le second toutes les ${b} secondes. Au bout de combien de secondes s'allumeront-ils de nouveau en même temps ?`, m,
+          { unit: "s", hint: `Écris la liste des multiples de ${a} et de ${b}, et cherche le premier en commun.`, why: `Multiples de ${a} : ${[1, 2, 3, 4, 5, 6].map(k => k * a).join(", ")}… ; multiples de ${b} : ${[1, 2, 3, 4].map(k => k * b).join(", ")}… Le premier commun est ${m}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : le nombre mystère", f: (R) => {
+        const cands = []; for (let n = 100; n < 200; n++) if (n % 9 === 0 && n % 2 === 0 && n % 5 !== 0) cands.push(n);
+        const ans = R.pick(cands), lo = ans - (ans % 10), hi = lo + 10;
+        return num(`Je suis un nombre entier compris entre ${lo} et ${hi}. Je suis pair et divisible par 9. Qui suis-je ?`, ans,
+          { hint: "Cherche les multiples de 9 entre " + lo + " et " + hi + ", puis garde celui qui est pair.", why: `${ans} = 9 × ${ans / 9}, et il est pair.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · FRACTIONS
+  // =================================================================
+  chapter("5e", "Fractions", polish({
+    lesson: [
+      "Le quotient de a par b (b non nul) est le nombre qui, multiplié par b, donne a : on le note " + frac("a", "b") + ". Ainsi 3 × " + frac(7, 3) + " = 7.",
+      "On ne change pas la valeur d'une fraction en multipliant (ou en divisant) son numérateur et son dénominateur par un même nombre non nul : " + frac(2, 3) + " = " + frac(10, 15) + ".",
+      "Pour comparer des fractions, on les écrit avec un même dénominateur, puis on compare les numérateurs.",
+      "Pour additionner (ou soustraire) des fractions, on les écrit avec un même dénominateur, puis on additionne (ou on soustrait) les numérateurs et on garde le dénominateur : " + frac(1, 2) + " + " + frac(1, 3) + " = " + frac(3, 6) + " + " + frac(2, 6) + " = " + frac(5, 6) + ".",
+      "Prendre " + frac("a", "b") + " d'une quantité, c'est la multiplier par " + frac("a", "b") + " : " + frac(2, 3) + " de 18 = 18 ÷ 3 × 2 = 12.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Nombre quotient", f: (R) => {
+        const a = R.int(2, 9); let b; do { b = R.int(2, 13); } while (b % a === 0);
+        return qcm(`Quel nombre complète l'égalité ${a} × … = ${b} ?`, frac(b, a), [frac(a, b), fmt(b - a), fmt(a * b)],
+          { hint: "Le nombre qui, multiplié par " + a + ", donne " + b + ", c'est le quotient de " + b + " par " + a + ".", why: `${a} × ${frac(b, a)} = ${b}.` });
+      } },
+      { lv: [0, 1], skill: "Écriture décimale", f: (R) => {
+        const [n, d, v] = R.pick([[1, 2, 0.5], [1, 4, 0.25], [3, 4, 0.75], [3, 2, 1.5], [5, 2, 2.5], [1, 5, 0.2], [2, 5, 0.4], [7, 4, 1.75], [1, 10, 0.1], [7, 10, 0.7]]);
+        return qcm(`Quelle est l'écriture décimale de ${frac(n, d)} ?`, fmt(v), [n + "," + d, d + "," + n, fmt(clean(n / (d * 10)))],
+          { hint: `${frac(n, d)} = ${n} ÷ ${d}.`, why: `${n} ÷ ${d} = ${fmt(v)}.` });
+      } },
+      { lv: [0, 2], skill: "Fractions égales", f: (R, d) => {
+        const n = R.int(1, 8), dd = R.int(n + 1, 11), k = R.int(2, 6), g = pgcd(n, dd);
+        const N = n / g, D = dd / g;
+        if (d >= 1) return num(`Complète : ${frac(N, D)} = ${frac("…", D * k)}`, N * k, { hint: `Par combien a-t-on multiplié le dénominateur ${D} ?`, why: `${D} × ${k} = ${D * k}, donc on multiplie aussi le numérateur : ${N} × ${k} = ${N * k}.` });
+        return qcmF(`Quelle fraction est égale à ${frac(N, D)} ?`, [N * k, D * k], [[N + k, D + k], [N * k, D + k], [N, D * k], [D, N]],
+          { hint: "On multiplie le numérateur ET le dénominateur par le même nombre.", why: `${frac(N, D)} = ${frac(N + " × " + k, D + " × " + k)} = ${frac(N * k, D * k)}.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Comparer des fractions", f: (R) => {
+        const D = R.pick([3, 4, 5, 6, 7]), k = R.int(2, 4), DD = D * k; let a, b; do { a = R.int(1, 2 * D); b = R.int(1, 2 * DD); } while (a * k === b);
+        const A = frac(a, D), B = frac(b, DD), ok = a * k < b ? `${A} ${lt} ${B}` : `${A} ${gt} ${B}`;
+        return qcm(`Quelle comparaison est vraie ?`, ok, [a * k < b ? `${A} ${gt} ${B}` : `${A} ${lt} ${B}`, `${A} = ${B}`, a < b ? `${A} ${gt} ${frac(b + 1, DD)}` : `${A} ${lt} ${frac(Math.max(1, b - 1), DD)}`],
+          { hint: `Écris ${A} avec le dénominateur ${DD}.`, why: `${A} = ${frac(a * k, DD)}. On compare ${a * k} et ${b} : ${ok}.` });
+      } },
+      { lv: [1, 3], skill: "Additionner (même dénominateur)", f: (R, d) => {
+        const D = R.int(3, 12), a = R.int(1, D), b = R.int(1, D), sub = d >= 2 && R.bool() && a > b;
+        const n = sub ? a - b : a + b;
+        const o = { hint: "Même dénominateur : on additionne (ou soustrait) les numérateurs, on garde le dénominateur.", why: `${frac(a, D)} ${sub ? "−" : "+"} ${frac(b, D)} = ${frac(n, D)}${pgcd(n, D) > 1 ? " = " + fracS(n, D) : ""}.` };
+        if (d >= 2) return num(`Calcule ${frac(a, D)} ${sub ? "−" : "+"} ${frac(b, D)}.`, n / D, Object.assign(o, { shown: frac(n, D) }));
+        return qcmF(`Combien vaut ${frac(a, D)} + ${frac(b, D)} ?`, [a + b, D], [[a + b, 2 * D], [a * b, D], [a + b, D * D]], o);
+      } },
+      { lv: [1, 3], skill: "Additionner (dénominateurs multiples)", f: (R, d) => {
+        const D = R.pick([2, 3, 4, 5]), k = R.pick([2, 3, 4]), DD = D * k, a = R.int(1, D + 2), b = R.int(1, DD), sub = d >= 3 && a * k > b;
+        const n = sub ? a * k - b : a * k + b;
+        return num(`Calcule ${frac(a, D)} ${sub ? "−" : "+"} ${frac(b, DD)}. (Tu peux répondre avec une fraction, par exemple 7/6.)`, n / DD,
+          { shown: fracS(n, DD), hint: `Écris d'abord ${frac(a, D)} avec le dénominateur ${DD}.`, why: `${frac(a, D)} = ${frac(a * k, DD)}, donc ${frac(a * k, DD)} ${sub ? "−" : "+"} ${frac(b, DD)} = ${frac(n, DD)}${pgcd(n, DD) > 1 ? " = " + fracS(n, DD) : ""}.` });
+      } },
+      { lv: [0, 3], skill: "Fraction d'une quantité", f: (R, d) => {
+        const D = R.pick([3, 4, 5, 6, 8, 10]), n = cop(R, D), q = R.int(2, 12) * D, v = q / D * n;
+        const o = { hint: `Divise d'abord ${q} par ${D}, puis multiplie par ${n}.`, why: `${q} ÷ ${D} = ${q / D} ; ${q / D} × ${n} = ${v}.` };
+        if (d >= 2) return num(`Calcule ${frac(n, D)} de ${q}.`, v, o);
+        return qcm(`Combien vaut ${frac(n, D)} de ${q} ?`, fmt(v), [fmt(q / D), fmt(q * n), fmt(q - n)], o);
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Problème de proportion", f: (R) => {
+        const D = R.pick([4, 5, 6, 8]), n = cop(R, D), T = D * R.int(3, 9), nm = R.name(), v = T / D * n;
+        const ctx = R.pick([[`${nm} a lu ${frac(n, D)} d'un roman de ${T} pages.`, "Combien de pages cela représente-t-il ?", "pages"], [`Une classe de ${T} élèves : ${frac(n, D)} des élèves sont externes.`, "Combien d'élèves sont externes ?", "élèves"], [`Un randonneur doit parcourir ${T} km. Il en a déjà fait ${frac(n, D)}.`, "Combien de kilomètres lui reste-t-il à parcourir ?", "km"]]);
+        const ans = ctx[2] === "km" ? T - v : v;
+        return num(`${ctx[0]} ${ctx[1]}`, ans, { unit: ctx[2], hint: `Calcule ${frac(n, D)} de ${T}.`, why: `${frac(n, D)} de ${T} = ${T} ÷ ${D} × ${n} = ${v}.${ctx[2] === "km" ? ` Il reste ${T} − ${v} = ${ans} km.` : ""}` });
+      } },
+      { lv: [2, 4], skill: "Additionner (dénominateurs quelconques)", f: (R) => {
+        const [D1, D2] = R.pick([[2, 3], [3, 4], [2, 5], [4, 5], [3, 5], [4, 6], [6, 8], [3, 7]]), a = R.int(1, D1), b = R.int(1, D2), M = ppcm(D1, D2), n = a * M / D1 + b * M / D2;
+        return qcmF(`Combien vaut ${frac(a, D1)} + ${frac(b, D2)} ?`, [n, M], [[a + b, D1 + D2], [a + b, D1 * D2], [a * b, D1 * D2], [n, D1 + D2]],
+          { hint: `Cherche un dénominateur commun à ${D1} et ${D2}.`, why: `${frac(a, D1)} = ${frac(a * M / D1, M)} et ${frac(b, D2)} = ${frac(b * M / D2, M)}, donc la somme vaut ${frac(n, M)}.` });
+      } },
+      { lv: [2, 4], skill: "Partage d'un gâteau", f: (R) => {
+        const [D1, D2] = R.pick([[3, 4], [4, 6], [2, 5], [3, 6], [4, 8], [5, 10]]), M = ppcm(D1, D2), r = M - M / D1 - M / D2;
+        if (r <= 0) return num(`Calcule ${frac(1, D1)} + ${frac(1, D2)}.`, 1 / D1 + 1 / D2, { shown: fracS(M / D1 + M / D2, M), hint: "Même dénominateur d'abord.", why: `${frac(M / D1, M)} + ${frac(M / D2, M)} = ${fracS(M / D1 + M / D2, M)}.` });
+        const [a, b] = R.names(2);
+        return num(`${a} mange ${frac(1, D1)} d'une pizza et ${b} en mange ${frac(1, D2)}. Quelle fraction de la pizza reste-t-il ? (réponds par une fraction, par exemple 5/12)`, r / M,
+          { shown: fracS(r, M), hint: `Calcule la fraction mangée, puis enlève-la de 1 = ${frac(M, M)}.`, why: `Mangé : ${frac(M / D1, M)} + ${frac(M / D2, M)} = ${frac(M / D1 + M / D2, M)}. Reste : ${frac(M, M)} − ${frac(M / D1 + M / D2, M)} = ${frac(r, M)}${pgcd(r, M) > 1 ? " = " + fracS(r, M) : ""}.` });
+      } },
+      { lv: [2, 3], skill: "Fraction et droite graduée", f: (R) => {
+        const D = R.pick([3, 4, 5, 6]); let i; do { i = R.int(1, 2 * D - 1); } while (i % D === 0);
+        return qcmF("Quelle est l'abscisse du point A ?", [i, D], [[D, i], [i, 10], [i, 2 * D], [i + 1, D]],
+          { fig: gradLine(0, 1, D, 3, [{ i, name: "A" }], [0, 1, 2]), hint: `Chaque unité est partagée en ${D} parts égales.`, why: `Une petite graduation vaut ${frac(1, D)}. A est à ${i} graduations de 0 : ${frac(i, D)}.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(1, 4), b = R.int(2, 5), c = R.int(1, 4), e = R.int(b + 1, 7);
+        const cas = [
+          [`« ${frac(a, b)} + ${frac(c, e)} = ${frac(a + c, b + e)} »`, false, `On n'additionne pas les dénominateurs : il faut un dénominateur commun. ${frac(a, b)} + ${frac(c, e)} = ${fracS(a * e + c * b, b * e)}.`, "Que doit-on faire avant d'additionner deux fractions ?"],
+          [`« ${frac(a, b)} = ${frac(a * 3, b * 3)} »`, true, "On a multiplié le numérateur et le dénominateur par 3 : les fractions sont égales.", "Par quel nombre a-t-on multiplié en haut et en bas ?"],
+          [`« ${frac(a, b)} = ${frac(a + 3, b + 3)} »`, false, `Ajouter le même nombre en haut et en bas change la valeur : ${frac(1, 2)} ≠ ${frac(4, 5)}.`, "Teste avec " + frac(1, 2) + "."],
+          [`« ${frac(b + 1, b)} est plus grand que 1 »`, true, `Le numérateur ${b + 1} est plus grand que le dénominateur ${b} : la fraction dépasse 1.`, "Compare le numérateur et le dénominateur."],
+          [`« ${frac(1, 3)} est plus grand que ${frac(1, 2)}, car 3 est plus grand que 2 »`, false, `Partager en 3 donne des parts plus petites qu'en 2 : ${frac(1, 3)} ${lt} ${frac(1, 2)}.`, "Imagine une pizza partagée en 2, puis en 3."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement si les dénominateurs sont égaux"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Ranger des fractions", f: (R) => {
+        const D = R.pick([12, 24]), ds = D === 12 ? [2, 3, 4, 6] : [3, 4, 6, 8];
+        let F; do { F = ds.map(d => [R.int(1, d - 1), d]); } while (new Set(F.map(f => f[0] / f[1])).size < 4);
+        const inc = F.slice().sort((x, y) => x[0] / x[1] - y[0] / y[1]), w = (arr) => arr.map(f => frac(f[0], f[1])).join(" " + lt + " ");
+        const byNum = F.slice().sort((x, y) => x[0] - y[0] || x[1] - y[1]), byDen = F.slice().sort((x, y) => x[1] - y[1]);
+        return qcm(`Range dans l'ordre croissant : ${R.shuffle(F).map(f => frac(f[0], f[1])).join(" ; ")}`, w(inc), [w(inc.slice().reverse()), w(byNum), w(byDen), w([inc[1], inc[0], inc[2], inc[3]])],
+          { hint: `Écris toutes les fractions avec le dénominateur ${D}.`, why: `Avec le dénominateur ${D} : ${inc.map(f => frac(f[0] * D / f[1], D)).join(" " + lt + " ")}.` });
+      } },
+      { lv: [3, 5], skill: "Écriture mixte", f: (R) => {
+        const D = R.int(3, 9), E = R.int(1, 5), r = cop(R, D), N = E * D + r;
+        return qcm(`Quelle écriture est égale à ${frac(N, D)} ?`, `${E} + ${frac(r, D)}`, [`${E + 1} + ${frac(r, D)}`, `${r} + ${frac(E, D)}`, `${E} + ${frac(D, r)}`, `${N - D} + ${frac(1, D)}`],
+          { hint: `Combien de fois ${D} va-t-il dans ${N} ?`, why: `${N} = ${D} × ${E} + ${r}, donc ${frac(N, D)} = ${E} + ${frac(r, D)}.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Problème à étapes", f: (R) => {
+        const T = 60 * R.int(1, 4), [a, b] = R.pick([[1, 3], [1, 4], [1, 5], [2, 5], [1, 6]]), [c, e] = R.pick([[1, 4], [1, 2], [1, 3], [1, 6]]);
+        const first = T * a / b, rest = T - first, sec = rest * c / e;
+        if (!Number.isInteger(sec)) return num(`Un club a un budget de ${T} €. Il dépense ${frac(a, b)} du budget en matériel. Combien reste-t-il ?`, rest, { unit: "€", hint: "Calcule d'abord la dépense.", why: `${frac(a, b)} de ${T} = ${first} € ; il reste ${T} − ${first} = ${rest} €.` });
+        return num(`Un club a un budget de ${T} €. Il dépense ${frac(a, b)} du budget en matériel, puis ${frac(c, e)} de ce qui reste en transport. Combien d'euros reste-t-il à la fin ?`, rest - sec,
+          { unit: "€", hint: "Attention : la deuxième fraction porte sur ce qui reste, pas sur le budget de départ.", why: `Matériel : ${frac(a, b)} de ${T} = ${first} € ; reste ${rest} €. Transport : ${frac(c, e)} de ${rest} = ${sec} €. Il reste ${rest} − ${sec} = ${rest - sec} €.` });
+      } },
+      { lv: [4, 5], skill: "Fraction manquante", f: (R) => {
+        const [D1, D2] = R.pick([[3, 4], [4, 6], [2, 3], [5, 10], [3, 6], [4, 5]]), M = ppcm(D1, D2), a = 1, b = R.int(1, D2 - 1), used = M * a / D1 + M * b / D2;
+        if (used >= M) return num(`Calcule ${frac(1, D1)} + ${frac(b, D2)}.`, used / M, { shown: fracS(used, M), hint: "Dénominateur commun.", why: `${frac(M / D1, M)} + ${frac(b * M / D2, M)} = ${fracS(used, M)}.` });
+        return num(`Dans un sondage, ${frac(1, D1)} des élèves préfèrent le foot et ${frac(b, D2)} préfèrent le basket. Les autres préfèrent la natation. Quelle fraction des élèves préfère la natation ? (réponds par une fraction)`, (M - used) / M,
+          { shown: fracS(M - used, M), hint: "Le total des élèves correspond à 1.", why: `${frac(1, D1)} + ${frac(b, D2)} = ${frac(used, M)} ; 1 − ${frac(used, M)} = ${fracS(M - used, M)}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : retrouver le total", f: (R) => {
+        const D = R.pick([3, 4, 5, 6]), n = cop(R, D), part = n * R.int(2, 10), T = part / n * D;
+        return num(`${frac(n, D)} des membres de l'expédition, soit ${part} personnes, ont atteint le sommet. Combien de personnes compte l'expédition ?`, T,
+          { unit: "personnes", hint: `Si ${frac(n, D)} correspond à ${part}, combien vaut ${frac(1, D)} ?`, why: `${frac(1, D)} correspond à ${part} ÷ ${n} = ${part / n} personnes, donc l'expédition en compte ${part / n} × ${D} = ${T}.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · CALCUL LITTÉRAL
+  // =================================================================
+  const X = I("x");
+  const ax = (a, v = X) => (a === 1 ? v : a === -1 ? "−" + v : fmt(a) + v);            // 3x, x, −x
+  const lin = (a, b, v = X) => (a === 0 ? fmt(b) : ax(a, v) + (b === 0 ? "" : " " + sgn(b)));   // 3x + 2
+
+  chapter("5e", "Calcul littéral", polish({
+    lesson: [
+      "Une expression littérale contient une ou plusieurs lettres qui représentent des nombres. On peut supprimer le signe × devant une lettre ou une parenthèse : 3 × " + X + " = 3" + X + " et " + X + " × " + X + " = " + sq(X) + ".",
+      "Pour calculer la valeur d'une expression pour une valeur de la lettre, on remplace la lettre par cette valeur (substitution) : pour " + X + " = 4, 3" + X + " + 2 = 3 × 4 + 2 = 14.",
+      "Pour tester une égalité, on calcule séparément chaque membre pour une valeur donnée de " + X + ". Un seul contre-exemple suffit pour prouver qu'une égalité n'est pas toujours vraie.",
+      "Développer : k(a + b) = ka + kb. Factoriser : ka + kb = k(a + b). Réduire : 3" + X + " + 5" + X + " = 8" + X + ".",
+      "Résoudre une équation, c'est trouver la valeur de l'inconnue qui rend l'égalité vraie : si " + X + " + 7 = 12, alors " + X + " = 12 − 7 = 5 ; si 4" + X + " = 20, alors " + X + " = 20 ÷ 4 = 5.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Simplifier l'écriture", f: (R) => {
+        const a = R.int(2, 9), k = R.int(0, 2);
+        if (k === 0) return qcm(`Quelle est l'écriture simplifiée de ${a} × ${X} ?`, ax(a), [`${a} + ${X}`, `${X}${a}`.replace("<i>x</i>" + a, X + sup(a)), `${a}${X}${X}`], { hint: "On peut supprimer le signe × devant une lettre.", why: `${a} × ${X} = ${ax(a)}.` });
+        if (k === 1) return qcm(`Quelle est l'écriture simplifiée de ${X} × ${X} ?`, sq(X), [`2${X}`, `${X} + ${X}`, cube(X)], { hint: `${X} × ${X}, c'est le carré de ${X}.`, why: `${X} × ${X} = ${sq(X)} (alors que ${X} + ${X} = 2${X}).` });
+        return qcm(`Quelle est l'écriture simplifiée de ${X} + ${X} + ${X} ?`, "3" + X, [cube(X), `${X} + 3`, sq(X) + " + " + X], { hint: "Ajouter trois fois le même nombre, c'est le multiplier par 3.", why: `${X} + ${X} + ${X} = 3 × ${X} = 3${X}.` });
+      } },
+      { lv: [0, 2], skill: "Produire une formule", f: (R) => {
+        const n = I("n"), c = I("c"), L = I("L"), l = I("ℓ");
+        const cas = [
+          [`Quelle expression donne le double de ${n} ?`, "2" + n, [sq(n), n + " + 2", n + "2".replace("2", sup(2)).replace(sup(2), "÷ 2")]],
+          [`Quelle expression donne le successeur du nombre entier ${n} ?`, n + " + 1", [n + " − 1", "2" + n, "1" + n]],
+          [`Quelle expression donne le périmètre d'un carré de côté ${c} ?`, "4" + c, [sq(c), c + " + 4", "2" + c]],
+          [`Quelle expression donne l'aire d'un rectangle de longueur ${L} et de largeur ${l} ?`, L + " × " + l, ["2 × (" + L + " + " + l + ")", L + " + " + l, "2" + L + " + " + l]],
+          [`Quelle expression donne le triple de ${n}, augmenté de 5 ?`, "3" + n + " + 5", ["3(" + n + " + 5)", cube(n) + " + 5", "5" + n + " + 3"]],
+        ];
+        const [t, a, w] = R.pick(cas);
+        return qcm(t, a, w, { hint: "Traduis chaque mot par une opération.", why: `La bonne expression est ${a}.` });
+      } },
+      { lv: [0, 2], skill: "Substitution", f: (R, d) => {
+        const a = R.int(2, 9), b = R.int(1, 15), x = d >= 2 ? R.int(-5, 9) : R.int(2, 9), v = a * x + b;
+        const o = { hint: `Remplace ${X} par ${fmt(x)}.`, why: `${ax(a)} + ${b} = ${a} × ${par(x)} + ${b} = ${fmt(a * x)} + ${b} = ${fmt(v)}.` };
+        if (d >= 1) return num(`Calcule ${ax(a)} + ${b} pour ${X} = ${fmt(x)}.`, v, o);
+        return qcm(`Combien vaut ${ax(a)} + ${b} pour ${X} = ${x} ?`, fmt(v), [fmt(Number(String(a) + String(x)) + b), fmt(a + x + b), fmt(a * (x + b))], o);
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [1, 3], skill: "Substitution avec un carré", f: (R) => {
+        const x = R.int(2, 7), a = R.int(1, 5), b = R.int(1, 12), v = x * x + a * x - b;
+        return num(`Calcule ${sq(X)} + ${ax(a)} − ${b} pour ${X} = ${x}.`, v,
+          { hint: `${sq(X)} = ${X} × ${X} ; attention aux priorités.`, why: `${sq(x)} + ${a} × ${x} − ${b} = ${x * x} + ${a * x} − ${b} = ${v}.` });
+      } },
+      { lv: [0, 3], skill: "Réduire", f: (R, d) => {
+        const a = R.int(2, 9), b = R.int(2, 9), c = R.int(1, 9), e = R.int(1, 9), k = d >= 2 ? R.int(0, 1) : 0;
+        if (k === 0) return qcm(`Quelle est la forme réduite de ${ax(a)} + ${c} + ${ax(b)} + ${e} ?`, lin(a + b, c + e), [lin(a + b + c + e, 0), fmt(a + b + c + e), lin(a * b, c * e), lin(a + b, c * e)],
+          { hint: `Regroupe les termes en ${X} ensemble et les nombres ensemble.`, why: `${ax(a)} + ${ax(b)} = ${ax(a + b)} et ${c} + ${e} = ${c + e}, donc ${lin(a + b, c + e)}.` });
+        const B = a + R.int(1, 6);
+        return qcm(`Quelle est la forme réduite de ${ax(B)} + ${c} − ${ax(a)} ?`, lin(B - a, c), [lin(B + a, c), fmt(B - a + c) + X, lin(B - a, -c)],
+          { hint: `${ax(B)} − ${ax(a)} = (${B} − ${a})${X}.`, why: `${ax(B)} − ${ax(a)} = ${ax(B - a)}, donc l'expression vaut ${lin(B - a, c)}.` });
+      } },
+      { lv: [1, 3], skill: "Développer", f: (R, d) => {
+        const k = R.int(2, 9), b = R.int(1, 9), minus = d >= 2 && R.bool(), B = minus ? -b : b;
+        return qcm(`Quelle est la forme développée de ${k}(${X} ${minus ? "−" : "+"} ${b}) ?`, lin(k, k * B), [lin(k, B), lin(1, k * B), lin(k, -k * B), fmt(k * (1 + B)) + X].filter(s => s !== lin(k, k * B)),
+          { hint: `${k} multiplie chacun des deux termes de la parenthèse.`, why: `${k}(${X} ${minus ? "−" : "+"} ${b}) = ${k} × ${X} ${minus ? "−" : "+"} ${k} × ${b} = ${lin(k, k * B)}.` });
+      } },
+      { lv: [0, 3], skill: "Somme ou produit", f: (R) => {
+        const a = R.int(2, 9), b = R.int(2, 9);
+        const cas = [[`${a}(${X} + ${b})`, "Un produit"], [`${ax(a)} + ${b}`, "Une somme"], [`${sq(X)} + ${ax(a)}`, "Une somme"], [`(${X} + ${a})(${X} + ${b})`, "Un produit"], [`${ax(a)} − ${b}`, "Une différence"]];
+        const [e, ans] = R.pick(cas);
+        return qcm(`Quelle est la nature de l'expression ${e} ?`, ans, ["Une somme", "Un produit", "Une différence", "Un quotient"].filter(x => x !== ans),
+          { hint: "Cherche la dernière opération à effectuer si l'on remplaçait " + X + " par un nombre.", why: `Dans ${e}, la dernière opération donne ${ans.toLowerCase()}.` });
+      } },
+      { lv: [1, 3], skill: "Équation x + b = c", f: (R) => {
+        const b = R.int(2, 30), x = R.int(2, 40), c = x + b;
+        return num(`Résous l'équation ${X} + ${b} = ${c}. Quelle est la valeur de ${X} ?`, x,
+          { hint: "Quel nombre faut-il ajouter à " + b + " pour obtenir " + c + " ?", why: `${X} = ${c} − ${b} = ${x}. Vérification : ${x} + ${b} = ${c}.` });
+      } },
+      { lv: [1, 4], skill: "Équation ax = c", f: (R, d) => {
+        const a = R.int(2, 12), x = d >= 3 ? R.dec(0.5, 9.5, 1) : R.int(2, 15), c = clean(a * x);
+        return num(`Résous l'équation ${ax(a)} = ${fmt(c)}. Quelle est la valeur de ${X} ?`, x,
+          { hint: `Par quel nombre faut-il multiplier ${a} pour obtenir ${fmt(c)} ?`, why: `${X} = ${fmt(c)} ÷ ${a} = ${fmt(x)}. Vérification : ${a} × ${fmt(x)} = ${fmt(c)}.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Tester une égalité", f: (R) => {
+        const a = R.int(2, 6), b = R.int(1, 9), x = R.int(1, 6), sol = R.bool();
+        const c = sol ? a * x + b : a * x + b + R.pick([-2, -1, 1, 2]), r = a * x + b;
+        return qcm(`L'égalité ${ax(a)} + ${b} = ${c} est-elle vraie pour ${X} = ${x} ?`, sol ? "Oui" : "Non", sol ? ["Non", "On ne peut pas savoir", "Seulement si " + X + " est négatif"] : ["Oui", "On ne peut pas savoir", "Seulement si " + X + " est négatif"],
+          { hint: `Calcule ${ax(a)} + ${b} pour ${X} = ${x}, puis compare avec ${c}.`, why: `Pour ${X} = ${x} : ${a} × ${x} + ${b} = ${r}${sol ? ", c'est bien " + c + " : l'égalité est vraie." : ", et non " + c + " : l'égalité est fausse."}` });
+      } },
+      { lv: [2, 4], skill: "Motif évolutif", f: (R, d) => {
+        const r = R.int(2, 5), a = R.int(1, 6), n = d >= 3 ? R.int(10, 30) : R.int(4, 8), f = k => a + r * k;
+        const tab = table([["Étape", 1, 2, 3, 4], ["Nombre d'allumettes", f(1), f(2), f(3), f(4)]]);
+        return num(`Un motif évolue comme dans le tableau. Combien d'allumettes faut-il à l'étape ${n} ?`, f(n),
+          { fig: tab, hint: `De combien augmente le nombre d'allumettes à chaque étape ?`, why: `On ajoute ${r} allumettes à chaque étape : à l'étape n, il y en a ${r} × n + ${a}. Pour n = ${n} : ${r} × ${n} + ${a} = ${f(n)}.` });
+      } },
+      { lv: [2, 4], skill: "Mettre en équation", f: (R) => {
+        const p = R.int(3, 12), n = R.int(3, 9), tot = p * n, nm = R.name();
+        return qcm(`${nm} achète ${n} places de cinéma au même prix ${X} et paie ${tot} €. Quelle équation traduit la situation ?`, `${n}${X} = ${tot}`, [`${X} + ${n} = ${tot}`, `${tot}${X} = ${n}`, `${X} − ${n} = ${tot}`],
+          { hint: "Le prix total, c'est le nombre de places multiplié par le prix d'une place.", why: `${n} places à ${X} € coûtent ${n}${X} €, donc ${n}${X} = ${tot}, et ${X} = ${tot} ÷ ${n} = ${p} €.` });
+      } },
+      { lv: [2, 4], skill: "Périmètre en fonction de x", f: (R) => {
+        const a = R.int(2, 9);
+        return qcm(`Un rectangle a pour longueur ${X} + ${a} et pour largeur ${X}. Quelle expression donne son périmètre ?`, lin(4, 2 * a), [lin(2, a), lin(4, a), lin(2, 2 * a), `${X}(${X} + ${a})`],
+          { hint: "Périmètre du rectangle = 2 × (longueur + largeur).", why: `2 × (${X} + ${a} + ${X}) = 2 × (2${X} + ${a}) = ${lin(4, 2 * a)}.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Contre-exemple", f: (R) => {
+        const cas = [
+          [`« Pour tout nombre ${X}, ${sq(X)} est plus grand que ${X} »`, false, `Contre-exemple : pour ${X} = 0,5, ${sq(X)} = 0,25, qui est plus petit que 0,5.`, "Essaie avec un nombre compris entre 0 et 1."],
+          [`« Pour tout nombre ${X}, 2${X} = ${X} + ${X} »`, true, `${X} + ${X} = 2 × ${X} : c'est vrai pour tout nombre.`, "Que signifie 2" + X + " ?"],
+          [`« Pour tout nombre ${X}, 3(${X} + 2) = 3${X} + 2 »`, false, `Contre-exemple : pour ${X} = 0, 3 × 2 = 6 mais 3 × 0 + 2 = 2.`, "Teste avec " + X + " = 0."],
+          [`« Pour tout nombre ${X}, ${X} + 5 est plus grand que ${X} »`, true, `On ajoute 5 à ${X} : on obtient toujours un nombre plus grand.`, "Que se passe-t-il quand on ajoute 5 ?"],
+          [`« Pour tout nombre ${X}, ${sq(X)} = 2${X} »`, false, `Contre-exemple : pour ${X} = 3, ${sq(X)} = 9 mais 2${X} = 6. (C'est vrai seulement pour 0 et 2.)`, "Teste avec " + X + " = 3."],
+          [`« La somme de deux nombres entiers consécutifs est toujours impaire »`, true, `Si le premier est n, la somme vaut n + (n + 1) = 2n + 1 : c'est un nombre impair.`, "Écris les deux nombres n et n + 1."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement pour les nombres entiers"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Factoriser", f: (R) => {
+        let k, a, b; do { k = R.int(2, 9); a = R.int(1, 9); b = R.int(1, 9); } while (pgcd(a, b) !== 1);
+        const e = `${k * a}${X} + ${k * b}`;
+        return qcm(`Quelle est une forme factorisée de ${e} ?`, `${k}(${lin(a, b)})`, [`${k}(${lin(k * a, b)})`, `${k}${X}(${a} + ${b})`, `${k}(${lin(a, k * b)})`, `${k * a}(${X} + ${b})`],
+          { hint: `Cherche un facteur commun à ${k * a} et ${k * b}.`, why: `${k * a}${X} = ${k} × ${ax(a)} et ${k * b} = ${k} × ${b}, donc ${e} = ${k}(${lin(a, b)}). On vérifie en développant.` });
+      } },
+      { lv: [3, 5], skill: "Programme de calcul", f: (R, d) => {
+        const a = R.int(2, 9), m = R.int(2, 5), b = R.int(1, 9);
+        if (d >= 4) { const res = R.int(20, 60) ; const x = (res + b) / m - a; if (Number.isInteger(x) && x > 0) return num(`Programme : « Choisis un nombre, ajoute ${a}, multiplie par ${m}, puis soustrais ${b}. » On obtient ${res}. Quel nombre avait-on choisi ?`, x,
+          { hint: "Remonte le programme à l'envers avec les opérations inverses.", why: `${res} + ${b} = ${res + b} ; ${res + b} ÷ ${m} = ${(res + b) / m} ; ${(res + b) / m} − ${a} = ${x}.` }); }
+        return qcm(`Programme : « Choisis un nombre ${X}, ajoute ${a}, multiplie par ${m}, puis soustrais ${b}. » Quelle expression donne le résultat ?`, `${m}(${X} + ${a}) − ${b}`, [`${X} + ${a} × ${m} − ${b}`, `${m}(${X} + ${a} − ${b})`, `${m}${X} + ${a} − ${b}`],
+          { hint: "Les parenthèses indiquent que l'on multiplie toute la somme.", why: `On ajoute ${a} : ${X} + ${a} ; on multiplie le tout par ${m} : ${m}(${X} + ${a}) ; on soustrait ${b} : ${m}(${X} + ${a}) − ${b}.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Problème avec équation", f: (R) => {
+        const x = R.int(4, 20), a = R.int(3, 15), nm = R.names(2);
+        return num(`${nm[0]} a ${a} billes de plus que ${nm[1]}. À eux deux, ils ont ${2 * x + a} billes. Combien de billes a ${nm[1]} ?`, x,
+          { unit: "billes", hint: `Appelle ${X} le nombre de billes de ${nm[1]} : ${nm[0]} en a ${X} + ${a}.`, why: `${X} + (${X} + ${a}) = ${2 * x + a}, donc 2${X} = ${2 * x + a} − ${a} = ${2 * x}, et ${X} = ${x}.` });
+      } },
+      { lv: [4, 5], skill: "Comparer deux formules", f: (R) => {
+        const a = R.int(3, 8), b = R.int(a + 2, 15), f = R.int(10, 40), n = Math.floor(f / (b - a)) + 1;
+        return num(`Au club d'escalade, la formule A coûte ${b} € par séance ; la formule B coûte ${f} € d'abonnement puis ${a} € par séance. À partir de combien de séances la formule B est-elle strictement moins chère ?`, n,
+          { unit: "séances", hint: `Pour ${X} séances : A coûte ${b}${X}, B coûte ${f} + ${ax(a)}. Teste plusieurs valeurs.`, why: `B fait économiser ${b - a} € par séance, il faut donc dépasser ${f} € d'économie : ${n - 1} séances → ${(n - 1) * (b - a)} €, ${n} séances → ${n * (b - a)} € (${(n * (b - a)) > f ? "plus que" : "égal à"} ${f}). À partir de ${n} séances.` });
+      } },
+      { lv: [5, 5], skill: "Défi : démontrer", f: (R) => {
+        const k = R.int(2, 9);
+        return qcm(`On choisit un nombre ${X}, on lui ajoute ${k}, on multiplie par 2, puis on soustrait le double du nombre choisi. Que peut-on dire du résultat ?`, `Il vaut toujours ${2 * k}`, [`Il vaut toujours ${k}`, `Il vaut 2${X}`, "Il dépend du nombre choisi", `Il vaut toujours 0`],
+          { hint: "Écris le programme avec " + X + ", puis développe et réduis.", why: `2(${X} + ${k}) − 2${X} = 2${X} + ${2 * k} − 2${X} = ${2 * k} : le résultat ne dépend pas de ${X}.` });
+      } },
+    ],
+  }));
+})();
+
+// ---- gen_5e_b.js ----
+// ===================================================================
+// Maths Expédition — 5e : Proportionnalité · Statistiques · Probabilités
+// ===================================================================
+(() => {
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  const lst = a => a.map(x => fmt(x)).join(" ; ");
+  const robust = tpls => tpls.map(t => ({ ...t, f: (R, d) => {
+    for (let k = 0; k < 40; k++) { try { return t.f(R, d); } catch (e) { if (!/moins de 3 distracteurs/.test(e.message)) throw e; } }
+    return t.f(R, d);
+  } }));
+  const VOW = PRENOMS.filter(n => /^[AEIOUÉÈH]/.test(n));
+  const ELIDE = new RegExp("(^|[^\\wÀ-ÿ'])(de|que|De|Que) (" + VOW.join("|") + ")(?![\\wÀ-ÿ])", "g");
+  const elide = x => (typeof x === "string" ? x.replace(ELIDE, (m, b, w, n) => b + ({ de: "d'", que: "qu'", De: "D'", Que: "Qu'" })[w] + n) : x);
+  const polish = def => { def.templates = robust(def.templates).map(t => ({ ...t, f: (R, d) => { const q = t.f(R, d); for (const k of ["t", "a", "hint", "why"]) q[k] = elide(q[k]); if (q.opts) q.opts = q.opts.map(elide); return q; } })); return def; };
+  const bl = (n, c) => n + (n > 1 ? " boules " + c + "s" : " boule " + c);
+  const cop = (R, D) => R.pick([...Array(D - 1).keys()].map(k => k + 1).filter(k => pgcd(k, D) === 1));
+  function qcmF(t, ans, wrongs, o) {
+    const val = p => p[0] / p[1], seen = [val(ans)], W = [];
+    for (const w of wrongs) { if (!w || w[1] <= 0) continue; const v = val(w); if (seen.some(s => Math.abs(s - v) < 1e-12)) continue; seen.push(v); W.push(frac(w[0], w[1])); }
+    return qcm(t, frac(ans[0], ans[1]), W, o);
+  }
+  // nuage de points dans un repère (valeurs positives) : pts = [[x, y], …]
+  function scatter(pts, xmax, ymax, xs, ys, xl, yl, xmin = 0) {
+    const W = 380, H = 250, x0 = 50, y0 = 210, X = x => x0 + (x - xmin) / (xmax - xmin) * 300, Y = y => y0 - y / ymax * 180;
+    let s = SV.open(W, H);
+    for (let x = xmin; x <= xmax; x += xs) s += SV.line(X(x), Y(0), X(x), Y(ymax), "gd") + SV.text(X(x), y0 + 18, fmt(x), "tx sm");
+    for (let y = 0; y <= ymax; y += ys) s += SV.line(X(xmin), Y(y), X(xmax), Y(y), "gd") + SV.text(x0 - 6, Y(y) + 4, fmt(y), "tx sm", "end");
+    s += SV.line(X(xmin), Y(0), X(xmax) + 8, Y(0), "ln strong") + SV.line(X(xmin), Y(0), X(xmin), Y(ymax) - 8, "ln strong");
+    pts.forEach(p => { s += SV.cross(X(p[0]), Y(p[1])); });
+    s += SV.text(X(xmax), y0 + 36, xl, "tx sm", "end") + SV.text(x0 - 40, 18, yl, "tx sm", "start");
+    return s + SV.close;
+  }
+  // diagramme circulaire : parts (en degrés) avec étiquettes
+  function pie(vals, labels) {
+    const T = sum(vals), cx = 130, cy = 120, r = 95; let a = -Math.PI / 2, s = SV.open(380, 240);
+    const fills = ["#f6c75b", "#8fd0c7", "#f19c8f", "#b9a7f0", "#a8d68a"];
+    vals.forEach((v, i) => {
+      const b = a + v / T * 2 * Math.PI, large = b - a > Math.PI ? 1 : 0;
+      s += `<path d="M${cx} ${cy}L${r1(cx + r * Math.cos(a))} ${r1(cy + r * Math.sin(a))}A${r} ${r} 0 ${large} 1 ${r1(cx + r * Math.cos(b))} ${r1(cy + r * Math.sin(b))}Z" fill="${fills[i % 5]}" stroke="#173044" stroke-width="1.5"/>`;
+      s += `<rect x="250" y="${30 + i * 28}" width="16" height="16" fill="${fills[i % 5]}" stroke="#173044"/>` + SV.text(274, 44 + i * 28, labels[i], "tx sm", "start");
+      a = b;
+    });
+    return s + SV.close;
+  }
+
+  // =================================================================
+  // 5e · PROPORTIONNALITÉ
+  // =================================================================
+  chapter("5e", "Proportionnalité", polish({
+    lesson: [
+      "Deux grandeurs sont proportionnelles si l'on obtient les valeurs de l'une en multipliant celles de l'autre par un même nombre : le coefficient de proportionnalité.",
+      "Pour calculer une quatrième proportionnelle, on peut utiliser le coefficient, le passage par l'unité, ou la linéarité (ajouter des colonnes, multiplier une colonne par un nombre).",
+      "Dans un repère, une situation de proportionnalité est représentée par des points alignés avec l'origine du repère.",
+      "Prendre t % d'une quantité, c'est la multiplier par " + frac("t", 100) + ". Une proportion (ou une fréquence) peut s'écrire sous forme de fraction, de décimal ou de pourcentage : " + frac(1, 4) + " = 0,25 = 25 %.",
+      "La vitesse moyenne est le coefficient de proportionnalité entre la distance et la durée : à 60 km/h, on parcourt 60 km en 1 h. Sur un plan à l'échelle " + frac(1, 100) + ", 1 cm représente 100 cm.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Reconnaître la proportionnalité", f: (R) => {
+        const p = R.dec(1.2, 3.5, 1);
+        const cas = [
+          [`Le prix payé pour des tomates à ${fmt(p, 2)} € le kilogramme est-il proportionnel à la masse achetée ?`, true, `On multiplie toujours la masse par ${fmt(p, 2)} : c'est une situation de proportionnalité.`],
+          ["La taille d'une personne est-elle proportionnelle à son âge ?", false, "On ne passe pas de l'âge à la taille en multipliant par un même nombre : à 20 ans, on ne mesure pas deux fois plus qu'à 10 ans."],
+          ["Le périmètre d'un carré est-il proportionnel à la longueur de son côté ?", true, "Le périmètre vaut toujours 4 fois le côté."],
+          ["L'aire d'un carré est-elle proportionnelle à la longueur de son côté ?", false, "Côté 1 cm → aire 1 cm² ; côté 2 cm → aire 4 cm² : le côté double mais l'aire est multipliée par 4."],
+          ["Un taxi facture 4 € de prise en charge puis 2 € par kilomètre. Le prix est-il proportionnel à la distance ?", false, "Pour 1 km on paie 6 €, pour 2 km on paie 8 € (et non 12 €) : ce n'est pas proportionnel."],
+        ];
+        const [t, ok, why] = R.pick(cas);
+        return vf(t, ok, { choices: ["Oui", "Non", "On ne peut pas savoir", "Oui, mais seulement pour de petites valeurs"], hint: "Se demande-t-on si l'on multiplie toujours par le même nombre ?", why });
+      } },
+      { lv: [0, 2], skill: "Recette", f: (R, d) => {
+        const p = R.pick([4, 6]), g = R.pick([100, 120, 150, 200, 250]), q = R.pick(p === 4 ? [2, 8, 6, 10] : [3, 9, 12, 2]), v = g * q / p;
+        const o = { hint: `Passe par ${p === 4 ? "2" : "3"} personnes, ou par une personne.`, why: `Pour 1 personne : ${g} ÷ ${p} = ${fmt(g / p)} g ; pour ${q} personnes : ${fmt(g / p)} × ${q} = ${fmt(v)} g.` };
+        const t = `Une recette pour ${p} personnes demande ${g} g de farine. Quelle masse de farine faut-il pour ${q} personnes ?`;
+        if (d >= 1) return num(t, v, Object.assign(o, { unit: "g" }));
+        return qcm(t, u(v, "g"), [u(g + q - p, "g"), u(g * q, "g"), u(g / p, "g")], o);
+      } },
+      { lv: [0, 2], skill: "Prix au kilogramme", f: (R, d) => {
+        const p = R.dec(1.5, 4.9, 1), m = R.pick([2, 3, 4, 1.5, 2.5, 0.5]), v = clean(p * m);
+        return num(`Les pommes coûtent ${fmt(p, 2)} € le kilogramme. Combien coûtent ${fmt(m)} kg de pommes ?`, v,
+          { unit: "€", shown: fmt(v, 2) + " €", hint: "Le prix est proportionnel à la masse : multiplie par le prix d'un kilogramme.", why: `${fmt(m)} × ${fmt(p, 2)} = ${fmt(v, 2)} €.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Tableau de proportionnalité", f: (R, d) => {
+        const k = R.pick([2, 3, 4, 5, 1.5, 2.5, 0.5]), a = R.int(2, 6), b = a + R.int(1, 4), c = b + R.int(2, 6), miss = R.int(1, 2);
+        const row2 = [a, b, c].map(x => clean(x * k)), shown = row2.map((v, i) => (i === miss ? "?" : fmt(v)));
+        return num(`Ce tableau est un tableau de proportionnalité. Quelle valeur remplace le « ? » ?`, row2[miss],
+          { fig: table([["Quantité", a, b, c], ["Prix (€)", ...shown]]), hint: "Cherche par quel nombre on multiplie la première ligne pour obtenir la deuxième.", why: `Le coefficient est ${fmt(row2[0])} ÷ ${a} = ${fmt(k)}. Donc ? = ${[a, b, c][miss]} × ${fmt(k)} = ${fmt(row2[miss])}.` });
+      } },
+      { lv: [1, 3], skill: "Tableau : proportionnel ou non", f: (R) => {
+        const k = R.int(2, 6), xs = [R.int(1, 3), R.int(4, 6), R.int(7, 9)], ok = R.bool(), ys = xs.map(x => x * k);
+        if (!ok) ys[2] += R.pick([1, 2, -1]);
+        return qcm(`Ce tableau est-il un tableau de proportionnalité ?`, ok ? `Oui, le coefficient est ${k}` : "Non", ok ? ["Non", `Oui, le coefficient est ${k + 1}`, "On ne peut pas savoir"] : [`Oui, le coefficient est ${k}`, `Oui, le coefficient est ${ys[2] - xs[2]}`, "On ne peut pas savoir"],
+          { fig: table([["x", ...xs], ["y", ...ys]]), hint: "Calcule y ÷ x pour chaque colonne.", why: `${xs.map((x, i) => `${ys[i]} ÷ ${x} = ${fmt(clean(ys[i] / x), 2)}`).join(" ; ")}. ${ok ? "Les quotients sont égaux : c'est proportionnel." : "Les quotients ne sont pas tous égaux : ce n'est pas proportionnel."}` });
+      } },
+      { lv: [0, 3], skill: "Calculer un pourcentage", f: (R, d) => {
+        const t = R.pick([10, 20, 25, 50, 5, 15, 30, 75, 1]), q = R.pick([20, 40, 60, 80, 120, 200, 300, 400]), v = q * t / 100;
+        const o = { hint: t === 10 ? "Prendre 10 %, c'est diviser par 10." : `${t} % = ${frac(t, 100)}.`, why: `${t} % de ${q} = ${q} × ${t} ÷ 100 = ${fmt(v)}.` };
+        if (d >= 2) return num(`Calcule ${t} % de ${q}.`, v, o);
+        return qcm(`Combien vaut ${t} % de ${q} ?`, fmt(v), [fmt(t), fmt(v * 10), fmt(q - v), fmt(v / 10)], o);
+      } },
+      { lv: [1, 3], skill: "Écrire un pourcentage", f: (R) => {
+        const [n, dd, p] = R.pick([[1, 2, 50], [1, 4, 25], [3, 4, 75], [1, 5, 20], [2, 5, 40], [1, 10, 10], [3, 10, 30], [7, 20, 35], [9, 25, 36]]);
+        return qcm(`Quel pourcentage est égal à ${frac(n, dd)} ?`, p + " %", [n * 10 + " %", dd + " %", fmt(n / dd) + " %"],
+          { hint: `Écris ${frac(n, dd)} avec le dénominateur 100.`, why: `${frac(n, dd)} = ${frac(p, 100)} = ${p} %.` });
+      } },
+      { lv: [1, 3], skill: "Vitesse moyenne", f: (R, d) => {
+        const v = R.pick([4, 5, 12, 15, 30, 45, 60, 80, 90]), t = R.pick([2, 3, 0.5, 1.5, 4]), D = v * t;
+        const k = d >= 2 ? R.int(0, 1) : 0;
+        if (k === 0) return num(`Un véhicule roule à la vitesse moyenne de ${v} km/h pendant ${fmt(t)} h. Quelle distance parcourt-il ?`, D,
+          { unit: "km", hint: `En 1 h, il parcourt ${v} km.`, why: `${v} × ${fmt(t)} = ${fmt(D)} km.` });
+        return num(`Un cycliste parcourt ${fmt(D)} km en ${fmt(t)} h. Quelle est sa vitesse moyenne, en km/h ?`, v,
+          { unit: "km/h", hint: "Combien de kilomètres parcourt-il en 1 h ?", why: `${fmt(D)} ÷ ${fmt(t)} = ${v} km/h.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Pourcentage des voix", f: (R) => {
+        const names = R.names(4); let v; do { v = [R.int(2, 12), R.int(2, 12), R.int(1, 8), R.int(1, 8)]; } while (![20, 25, 40, 50].includes(sum(v)));
+        const T = sum(v), i = R.int(0, 3), p = v[i] * 100 / T;
+        return num(`Lors de l'élection des délégués, chaque élève a voté pour un seul candidat. Quel pourcentage des voix est allé à ${names[i]} ?`, p,
+          { unit: "%", fig: table([["Candidat", ...names, "Total"], ["Voix", ...v, T]]), hint: `Écris la proportion ${frac(v[i], T)}, puis transforme-la en fraction sur 100.`, why: `${frac(v[i], T)} = ${frac(fmt(p), 100)}, soit ${fmt(p)} %.` });
+      } },
+      { lv: [2, 4], skill: "Échelle", f: (R, d) => {
+        const n = R.pick([25000, 50000, 100000]), dd = R.int(2, 12), km = dd * n / 100000;
+        if (d >= 3 && R.bool()) { const real = R.int(1, 8) * n / 50000; return num(`Sur une carte à l'échelle ${frac(1, fmt(n))}, quelle longueur (en cm) représente une distance réelle de ${fmt(real)} km ?`, real * 100000 / n,
+          { unit: "cm", hint: "Convertis d'abord la distance réelle en centimètres.", why: `${fmt(real)} km = ${fmt(real * 100000)} cm ; ${fmt(real * 100000)} ÷ ${fmt(n)} = ${fmt(real * 100000 / n)} cm.` }); }
+        return num(`Sur une carte à l'échelle ${frac(1, fmt(n))}, deux villages sont à ${dd} cm l'un de l'autre. Quelle est la distance réelle, en km ?`, km,
+          { unit: "km", hint: `1 cm sur la carte représente ${fmt(n)} cm en réalité. 1 km = 100 000 cm.`, why: `${dd} × ${fmt(n)} = ${fmt(dd * n)} cm = ${fmt(km)} km.` });
+      } },
+      { lv: [2, 4], skill: "Graphique de proportionnalité", f: (R) => {
+        const k = R.pick([2, 3, 4]), kind = R.int(0, 2), xs = [1, 2, 3, 4, 5];
+        let ys = xs.map(x => x * k), ok = true, why = "Les points sont alignés avec l'origine : c'est une situation de proportionnalité.";
+        if (kind === 1) { ys = xs.map(x => x * k + R.pick([2, 3])); ok = false; why = "Les points sont alignés, mais la droite ne passe pas par l'origine : ce n'est pas proportionnel."; }
+        if (kind === 2) { ys = xs.map(x => x * x); ok = false; why = "Les points ne sont pas alignés : ce n'est pas proportionnel."; }
+        const ymax = Math.ceil(Math.max(...ys) / 5) * 5;
+        return qcm("Ce graphique représente-t-il une situation de proportionnalité ?", ok ? "Oui" : kind === 1 ? "Non, la droite ne passe pas par l'origine" : "Non, les points ne sont pas alignés",
+          ["Oui", "Non, les points ne sont pas alignés", "Non, la droite ne passe pas par l'origine", "Oui, car les valeurs augmentent"].filter(x => x !== (ok ? "Oui" : kind === 1 ? "Non, la droite ne passe pas par l'origine" : "Non, les points ne sont pas alignés")),
+          { fig: scatter(xs.map((x, i) => [x, ys[i]]), 6, ymax, 1, 5, "x", "y"), hint: "Pour la proportionnalité, les points doivent être alignés ET la droite doit passer par l'origine.", why });
+      } },
+      { lv: [2, 4], skill: "Réduction", f: (R) => {
+        const P = R.pick([40, 60, 80, 120, 150, 200, 250]), t = R.pick([10, 20, 25, 30, 50]), r = P * t / 100;
+        return num(`Un sac à dos coûte ${P} €. Il est soldé à −${t} %. Quel est son nouveau prix ?`, P - r,
+          { unit: "€", hint: "Calcule d'abord le montant de la réduction.", why: `${t} % de ${P} = ${fmt(r)} € ; ${P} − ${fmt(r)} = ${fmt(P - r)} €.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(2, 5), p = R.int(2, 6) * a, P = 10 * R.int(3, 9);
+        const cas = [
+          [`« ${a} kg de pommes coûtent ${p} €, donc ${2 * a} kg coûtent ${2 * p} € »`, true, `La masse est multipliée par 2, donc le prix aussi : ${2 * p} €.`, "Par combien a-t-on multiplié la masse ?"],
+          [`« ${a} kg de pommes coûtent ${p} €, donc ${a + 1} kg coûtent ${p + 1} € »`, false, `Le prix ne augmente pas de 1 € : 1 kg coûte ${p / a} €, donc ${a + 1} kg coûtent ${(a + 1) * p / a} €.`.replace("ne augmente", "n'augmente"), "Calcule d'abord le prix d'un kilogramme."],
+          [`« Une baisse de 10 % puis une hausse de 10 % ramènent au prix de départ »`, false, `Exemple avec 100 € : −10 % donne 90 €, puis +10 % de 90 € donne 99 €.`, "Teste avec un prix de 100 €."],
+          [`« 50 % d'une quantité, c'est sa moitié »`, true, `50 % = ${frac(50, 100)} = ${frac(1, 2)}.`, "Écris 50 % sous forme de fraction."],
+          [`« Si un article à ${P} € baisse de 20 %, il coûte ${P - 20} € »`, false, `20 % de ${P} = ${P / 5} €, donc il coûte ${P - P / 5} €.`, "La baisse vaut-elle toujours 20 € ?"],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement pour de petites quantités"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Linéarité", f: (R) => {
+        const a = R.int(2, 5), b = R.int(3, 7), k = R.int(2, 6), A = a * k, B = b * k;
+        return num(`${a} cahiers coûtent ${A} € et ${b} cahiers coûtent ${B} €. Combien coûtent ${a + b} cahiers ?`, A + B,
+          { unit: "€", hint: `${a + b} = ${a} + ${b}.`, why: `On additionne les colonnes : ${A} + ${B} = ${A + B} €.` });
+      } },
+      { lv: [3, 5], skill: "Durée et vitesse", f: (R) => {
+        const v = R.pick([4, 5, 6, 12, 15, 20]), mins = R.pick([15, 20, 30, 45, 90]), D = v * mins / 60;
+        if (!Number.isInteger(D * 10)) return num(`À ${v} km/h, quelle distance parcourt-on en 1 h 30 min ?`, v * 1.5, { unit: "km", hint: "1 h 30 min = 1,5 h.", why: `${v} × 1,5 = ${fmt(v * 1.5)} km.` });
+        return num(`Un randonneur marche à ${v} km/h. Quelle distance parcourt-il en ${mins} minutes ?`, D,
+          { unit: "km", hint: `${mins} min, c'est quelle fraction d'une heure ?`, why: `${mins} min = ${frac(mins, 60)} h. ${v} × ${mins} ÷ 60 = ${fmt(D)} km.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Comparer des offres", f: (R) => {
+        const nA = R.pick([4, 6]), nB = R.pick([10, 12]), uA = R.int(35, 60), uB = R.bool(0.65) ? uA - R.int(2, 7) : uA + R.int(2, 6);
+        const pA = nA * uA / 100, pB = nB * uB / 100, best = Math.min(uA, uB) / 100;
+        return num(`Un paquet de ${nA} compotes coûte ${fmt(pA, 2)} €, un paquet de ${nB} compotes coûte ${fmt(pB, 2)} €. Quel est le prix d'une compote dans le paquet le plus avantageux ?`, best,
+          { unit: "€", shown: fmt(best, 2) + " €", hint: "Calcule le prix d'une compote dans chaque paquet.", why: `${fmt(pA, 2)} ÷ ${nA} = ${fmt(uA / 100, 2)} € ; ${fmt(pB, 2)} ÷ ${nB} = ${fmt(uB / 100, 2)} €. Le moins cher : ${fmt(best, 2)} €.` });
+      } },
+      { lv: [4, 5], skill: "Pourcentages à étapes", f: (R) => {
+        const N = 20 * R.int(10, 30), t1 = R.pick([40, 60, 80]), t2 = R.pick([25, 50, 75]), A1 = N * t1 / 100, A2 = A1 * t2 / 100;
+        if (!Number.isInteger(A2)) return num(`Un collège compte ${N} élèves, dont ${t1} % sont demi-pensionnaires. Combien d'élèves ne sont pas demi-pensionnaires ?`, N - A1, { unit: "élèves", hint: "Calcule d'abord le nombre de demi-pensionnaires.", why: `${t1} % de ${N} = ${A1} ; ${N} − ${A1} = ${N - A1}.` });
+        return num(`Un collège compte ${N} élèves. ${t1} % sont demi-pensionnaires, et parmi eux ${t2} % mangent à la première heure. Combien d'élèves mangent à la première heure ?`, A2,
+          { unit: "élèves", hint: "Le deuxième pourcentage porte sur les demi-pensionnaires, pas sur tout le collège.", why: `${t1} % de ${N} = ${A1} ; puis ${t2} % de ${A1} = ${A2}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : échelle et vitesse", f: (R) => {
+        const v = R.pick([3, 4, 5, 6]), km = R.pick([1, 2, 3, 4, 5, 6].filter(x => (x * 60) % v === 0)), n = R.pick([25000, 50000]), dd = km * 100000 / n, mins = km * 60 / v;
+        return num(`Sur une carte à l'échelle ${frac(1, fmt(n))}, un sentier mesure ${fmt(dd)} cm. Un randonneur marche à ${v} km/h. Combien de minutes lui faut-il pour parcourir le sentier ?`, mins,
+          { unit: "min", hint: "Calcule d'abord la longueur réelle du sentier en km.", why: `${fmt(dd)} × ${fmt(n)} = ${fmt(dd * n)} cm = ${km} km. Durée : ${km} ÷ ${v} h = ${mins} min.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · STATISTIQUES
+  // =================================================================
+  chapter("5e", "Statistiques", polish({
+    lesson: [
+      "L'effectif d'une valeur est le nombre de fois où elle apparaît. L'effectif total est le nombre total de données.",
+      "La fréquence d'une valeur est " + frac("effectif de la valeur", "effectif total") + ". Elle peut s'écrire sous forme de fraction, de nombre décimal ou de pourcentage. La somme des fréquences vaut 1 (soit 100 %).",
+      "La moyenne d'une série est " + frac("somme des valeurs", "nombre de valeurs") + ".",
+      "Un diagramme en barres montre des effectifs ; un diagramme circulaire montre la part de chaque valeur dans le total (360° correspondent à 100 %) ; un graphique cartésien montre une évolution.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Vocabulaire", f: (R) => {
+        const v = R.int(0, 2);
+        if (v === 0) return qcm("Comment appelle-t-on le nombre de fois où une valeur apparaît dans une série ?", "L'effectif", ["La fréquence", "La moyenne", "Le pourcentage"], { hint: "C'est un nombre entier qui se compte.", why: "C'est l'effectif de cette valeur." });
+        if (v === 1) return qcm("La fréquence d'une valeur est égale à…", frac("effectif de la valeur", "effectif total"), [frac("effectif total", "effectif de la valeur"), "effectif total − effectif de la valeur", "effectif de la valeur × 100"], { hint: "C'est une proportion.", why: `Fréquence = ${frac("effectif de la valeur", "effectif total")}.` });
+        return qcm("Que vaut la somme de toutes les fréquences d'une série ?", "1 (soit 100 %)", ["L'effectif total", "0", "On ne peut pas savoir"], { hint: "Additionne toutes les proportions : on obtient le tout.", why: "Toutes les valeurs réunies forment le total : la somme des fréquences vaut 1, soit 100 %." });
+      } },
+      { lv: [0, 2], skill: "Lire un diagramme en barres", f: (R) => {
+        const cats = R.sample(["Foot", "Basket", "Danse", "Judo", "Natation", "Tennis"], 4);
+        let vals; do { vals = cats.map(() => R.int(2, 12)); } while (new Set(vals).size < 4);
+        const i = R.int(0, 3);
+        return num(`Le diagramme montre le sport préféré des élèves d'une classe. Combien d'élèves ont choisi « ${cats[i]} » ?`, vals[i],
+          { unit: "élèves", fig: barChart(cats, vals, 2, "Effectif"), hint: "Lis la hauteur de la barre sur l'axe vertical.", why: `La barre « ${cats[i]} » monte jusqu'à ${vals[i]}.` });
+      } },
+      { lv: [0, 2], skill: "Effectif total", f: (R) => {
+        const notes = [8, 10, 12, 14, 16]; const ef = notes.map(() => R.int(1, 8)), T = sum(ef);
+        return num(`Le tableau donne les notes obtenues à un contrôle. Combien d'élèves ont passé le contrôle ?`, T,
+          { unit: "élèves", fig: table([["Note", ...notes], ["Effectif", ...ef]]), hint: "Additionne tous les effectifs.", why: `${ef.join(" + ")} = ${T}.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Fréquence", f: (R, d) => {
+        const T = R.pick([20, 25, 50]), e = R.int(2, T / 2), p = e * 100 / T;
+        const o = { hint: `Fréquence = ${frac(e, T)}. Écris-la avec un dénominateur 100.`, why: `${frac(e, T)} = ${frac(fmt(p), 100)} = ${fmt(p)} %.` };
+        const t = `Sur ${T} élèves interrogés, ${e} viennent au collège à pied. Quelle est la fréquence, en pourcentage, des élèves qui viennent à pied ?`;
+        if (d >= 2) return num(t, p, Object.assign(o, { unit: "%" }));
+        return qcm(t, fmt(p) + " %", [e + " %", fmt(T - e) + " %", fmt(clean(e / T)) + " %"], o);
+      } },
+      { lv: [0, 3], skill: "Moyenne", f: (R, d) => {
+        const n = d >= 2 ? 5 : 4; let v; do { v = Array.from({ length: n }, () => R.int(6, 19)); } while (sum(v) % n !== 0);
+        const m = sum(v) / n;
+        return num(`Voici les notes de ${R.name()} : ${lst(v)}. Quelle est sa moyenne ?`, m,
+          { hint: "Additionne toutes les notes, puis divise par le nombre de notes.", why: `(${v.join(" + ")}) ÷ ${n} = ${sum(v)} ÷ ${n} = ${fmt(m)}.` });
+      } },
+      { lv: [1, 3], skill: "Fréquence sous forme de fraction", f: (R) => {
+        const T = R.pick([12, 20, 24, 30, 36]), e = R.pick([...Array(T - 1).keys()].map(k => k + 1).filter(k => pgcd(k, T) > 1 && k < T / 2 + 3)), g = pgcd(e, T);
+        return qcmF(`Dans une classe de ${T} élèves, ${e} ont un animal de compagnie. Quelle est la fréquence de ces élèves, sous forme de fraction simplifiée ?`, [e / g, T / g], [[T / g, e / g], [e, 100], [T - e, T], [e / g, T]],
+          { hint: `Écris ${frac(e, T)}, puis simplifie.`, why: `${frac(e, T)} = ${frac(e / g, T / g)} (on divise en haut et en bas par ${g}).` });
+      } },
+      { lv: [1, 3], skill: "Effectif manquant", f: (R) => {
+        const ef = [R.int(2, 9), R.int(2, 9), R.int(2, 9), R.int(2, 9)], T = sum(ef), i = R.int(0, 3), cols = ["Bus", "Vélo", "À pied", "Voiture"];
+        return num(`Le tableau donne le moyen de transport des ${T} élèves d'une classe. Quel nombre manque ?`, ef[i],
+          { fig: table([["Transport", ...cols, "Total"], ["Effectif", ...ef.map((v, k) => (k === i ? "?" : v)), T]]), hint: "Le total est connu : enlève les effectifs connus.", why: `${T} − ${ef.filter((_, k) => k !== i).join(" − ")} = ${ef[i]}.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Diagramme circulaire", f: (R) => {
+        const [a, b, c] = R.pick([[50, 25, 25], [25, 25, 50], [50, 30, 20], [40, 35, 25], [60, 25, 15], [45, 30, 25]]), labs = R.shuffle(["Bus", "Vélo", "À pied"]);
+        const T = R.pick([20, 40, 60, 80, 100, 200]), k = R.int(0, 2), pc = [a, b, c][k], n = T * pc / 100;
+        return num(`Le diagramme circulaire représente le moyen de transport de ${T} élèves. « ${labs[k]} » représente ${pc} % du disque. Combien d'élèves viennent ainsi ?`, n,
+          { unit: "élèves", fig: pie([a, b, c], labs), hint: `Calcule ${pc} % de ${T}.`, why: `${pc} % de ${T} = ${T} × ${pc} ÷ 100 = ${fmt(n)} élèves.` });
+      } },
+      { lv: [2, 4], skill: "Angle d'un secteur", f: (R) => {
+        const p = R.pick([10, 20, 25, 30, 40, 50, 75]), ang = 360 * p / 100;
+        return num(`Dans un diagramme circulaire, quel angle doit avoir le secteur qui représente ${p} % des données ?`, ang,
+          { unit: "°", hint: "Le disque entier (360°) représente 100 %.", why: `${p} % de 360° = 360 × ${p} ÷ 100 = ${fmt(ang)}°.` });
+      } },
+      { lv: [2, 4], skill: "Moyenne avec effectifs", f: (R) => {
+        const vals = [1, 2, 3, 4]; let ef; do { ef = vals.map(() => R.int(1, 6)); } while (sum(vals.map((v, i) => v * ef[i])) % sum(ef) !== 0 && sum(vals.map((v, i) => v * ef[i])) * 10 % sum(ef) !== 0);
+        const S = sum(vals.map((v, i) => v * ef[i])), N = sum(ef), m = S / N;
+        return num(`Le tableau donne le nombre de frères et sœurs des élèves d'un groupe. Quel est le nombre moyen de frères et sœurs ?`, m,
+          { fig: table([["Frères et sœurs", ...vals], ["Effectif", ...ef]]), hint: "Multiplie chaque valeur par son effectif, additionne, puis divise par l'effectif total.", why: `(${vals.map((v, i) => `${v} × ${ef[i]}`).join(" + ")}) ÷ ${N} = ${S} ÷ ${N} = ${fmt(m)}.` });
+      } },
+      { lv: [2, 4], skill: "Graphique cartésien", f: (R) => {
+        const h = [8, 10, 12, 14, 16, 18], t = h.map((x, i) => [R.int(2, 6), R.int(7, 11), R.int(12, 16), R.int(17, 21), R.int(14, 18), R.int(9, 13)][i]);
+        const ymax = 24, k = R.int(0, 1);
+        const fig = scatter(h.map((x, i) => [x, t[i]]), 20, ymax, 2, 4, "heure (h)", "°C", 6);
+        if (k === 0) { const mx = Math.max(...t), at = h[t.indexOf(mx)];
+          return qcm(`Le graphique montre la température relevée au camp au cours de la journée. À quelle heure la température est-elle la plus élevée ?`, at + " h", h.filter(x => x !== at).slice(0, 4).map(x => x + " h"),
+            { fig, hint: "Cherche le point le plus haut.", why: `Le point le plus haut correspond à ${mx} °C, à ${at} h.` }); }
+        return num(`Le graphique montre la température relevée au camp au cours de la journée. Quelle est la température à ${h[2]} h ?`, t[2],
+          { unit: "°C", fig, hint: "Repère l'abscisse correspondant à cette heure, puis lis l'ordonnée.", why: `À ${h[2]} h, le point est à ${t[2]} °C.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(8, 12), b = R.int(13, 18);
+        const cas = [
+          [`« La moyenne de ${a} et ${b} est ${a + b} »`, false, `La moyenne est (${a} + ${b}) ÷ 2 = ${fmt((a + b) / 2)}.`, "N'oublie pas de diviser."],
+          [`« La moyenne d'une série est toujours l'une des valeurs de la série »`, false, `La moyenne de ${a} et ${a + 1} est ${fmt(a + 0.5)}, qui n'est pas dans la série.`, "Cherche un exemple avec deux valeurs."],
+          [`« Une fréquence ne peut pas dépasser 1 »`, true, "L'effectif d'une valeur ne dépasse jamais l'effectif total.", "Compare l'effectif d'une valeur et l'effectif total."],
+          [`« Si on ajoute 1 point à chaque note, la moyenne augmente de 1 point »`, true, "La somme augmente de (nombre de notes) points, donc la moyenne augmente de 1.", "Teste avec deux notes."],
+          [`« La moyenne est toujours comprise entre la plus petite et la plus grande valeur »`, true, "La moyenne « équilibre » les valeurs : elle ne peut pas dépasser la plus grande, ni être sous la plus petite.", "Teste avec plusieurs exemples."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement pour des notes entières"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Note manquante", f: (R) => {
+        const n = 4, m = R.int(10, 15); let v; do { v = [R.int(7, 18), R.int(7, 18), R.int(7, 18)]; } while (n * m - sum(v) < 0 || n * m - sum(v) > 20);
+        const x = n * m - sum(v);
+        return num(`${R.name()} a obtenu ${lst(v)} aux trois premiers contrôles. Quelle note doit-on obtenir au quatrième pour avoir exactement ${m} de moyenne sur les quatre ?`, x,
+          { hint: `Une moyenne de ${m} sur 4 notes, c'est une somme de ${4 * m}.`, why: `Il faut une somme de 4 × ${m} = ${4 * m}. Déjà ${sum(v)} : il manque ${4 * m} − ${sum(v)} = ${x}.` });
+      } },
+      { lv: [3, 5], skill: "Comparer deux groupes", f: (R) => {
+        const nA = R.int(10, 15), mA = R.int(10, 14), nB = R.int(10, 15), mB = R.int(9, 15), M = (nA * mA + nB * mB) / (nA + nB);
+        return num(`Dans le groupe A, ${nA} élèves ont ${mA} de moyenne ; dans le groupe B, ${nB} élèves ont ${mB} de moyenne. Quelle est la moyenne des ${nA + nB} élèves réunis ? (arrondis au dixième)`, Math.round(M * 10) / 10,
+          { tol: 0.051, hint: "Calcule la somme des notes de chaque groupe.", why: `Somme : ${nA} × ${mA} + ${nB} × ${mB} = ${nA * mA + nB * mB}. Moyenne : ${nA * mA + nB * mB} ÷ ${nA + nB} ≈ ${fmt(M, 1)}. (Ce n'est pas la moyenne de ${mA} et ${mB}, car les groupes n'ont pas le même effectif.)` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Choisir une représentation", f: (R) => {
+        const cas = [
+          ["Pour montrer l'évolution de la température au cours d'une semaine, quelle représentation est la plus adaptée ?", "Un graphique cartésien", ["Un diagramme circulaire", "Un tableau à double entrée", "Une liste de prénoms"]],
+          ["Pour montrer la part de chaque moyen de transport parmi tous les élèves, quelle représentation est la plus adaptée ?", "Un diagramme circulaire", ["Un graphique cartésien", "Une droite graduée", "Un patron"]],
+          ["Pour comparer le nombre d'élèves de chaque classe du collège, quelle représentation est la plus adaptée ?", "Un diagramme en barres", ["Un graphique cartésien", "Une droite graduée", "Un patron"]],
+        ];
+        const [t, a, w] = R.pick(cas);
+        return qcm(t, a, w, { hint: "Évolution → graphique ; parts d'un tout → disque ; comparaison d'effectifs → barres.", why: `${a} est le plus adapté ici.` });
+      } },
+      { lv: [4, 5], skill: "Fréquences à étapes", f: (R) => {
+        const T = R.pick([200, 400, 500]), p1 = R.pick([20, 30, 40, 60]), p2 = R.pick([25, 50]), A = T * p1 / 100, B = A * p2 / 100;
+        return num(`Un sondage a été fait auprès de ${T} personnes. ${p1} % d'entre elles font du sport, et ${p2 === 50 ? "la moitié" : "le quart"} de celles-ci pratiquent la randonnée. Combien de personnes pratiquent la randonnée ?`, B,
+          { unit: "personnes", hint: "Calcule d'abord le nombre de sportifs.", why: `${p1} % de ${T} = ${A} sportifs ; ${p2 === 50 ? "la moitié" : "le quart"} de ${A} = ${B}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : moyenne modifiée", f: (R) => {
+        const n = R.int(4, 6), m = R.int(10, 14), x = R.int(15, 20), M = (n * m + x) / (n + 1);
+        if (!Number.isInteger(M * 10)) return num(`${n} notes ont une moyenne de ${m}. Quelle est leur somme ?`, n * m, { hint: "Somme = moyenne × nombre de notes.", why: `${m} × ${n} = ${n * m}.` });
+        return num(`${R.name()} a ${m} de moyenne sur ${n} notes. Une nouvelle note de ${x} est ajoutée. Quelle est la nouvelle moyenne ?`, M,
+          { hint: "Retrouve la somme des " + n + " premières notes.", why: `Somme : ${n} × ${m} = ${n * m}. Nouvelle somme : ${n * m} + ${x} = ${n * m + x}. Moyenne : ${n * m + x} ÷ ${n + 1} = ${fmt(M)}.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · PROBABILITÉS
+  // =================================================================
+  chapter("5e", "Probabilités", polish({
+    lesson: [
+      "Une expérience est aléatoire lorsqu'on connaît tous les résultats possibles (les issues) sans pouvoir prévoir lequel va se produire.",
+      "Un évènement est un ensemble d'issues. Un évènement impossible a une probabilité de 0, un évènement certain une probabilité de 1. Toute probabilité est comprise entre 0 et 1.",
+      "Quand toutes les issues ont la même chance de se produire (équiprobabilité), la probabilité d'un évènement est " + frac("nombre d'issues favorables", "nombre d'issues possibles") + ".",
+      "« Une chance sur quatre » correspond à la probabilité " + frac(1, 4) + " = 0,25 = 25 %.",
+      "Quand on répète une expérience un grand nombre de fois, la fréquence d'un évènement se rapproche de sa probabilité.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Vocabulaire", f: (R) => {
+        const v = R.int(0, 2);
+        if (v === 0) return qcm("On lance un dé à six faces. Comment appelle-t-on « obtenir 4 » ?", "Une issue", ["Une fréquence", "Un effectif", "Une moyenne"], { hint: "C'est l'un des résultats possibles.", why: "Chaque résultat possible d'une expérience aléatoire est une issue." });
+        if (v === 1) return qcm("Quelle est la probabilité d'un évènement impossible ?", "0", ["1", "0,5", "100"], { hint: "Il n'a aucune chance de se produire.", why: "Un évènement impossible a une probabilité égale à 0." });
+        return qcm("Quelle est la probabilité d'un évènement certain ?", "1", ["0", "0,5", "100"], { hint: "Il se produit à coup sûr.", why: "Un évènement certain a une probabilité égale à 1 (soit 100 %)." });
+      } },
+      { lv: [0, 2], skill: "Échelle de probabilité", f: (R) => {
+        const cas = [
+          ["Obtenir pile en lançant une pièce équilibrée", "Une chance sur deux"],
+          ["Obtenir 7 en lançant un dé à six faces", "Impossible"],
+          ["Obtenir un nombre entre 1 et 6 en lançant un dé à six faces", "Certain"],
+          ["Ne pas trouver la bonne combinaison au loto", "Presque certain"],
+          ["Obtenir dix fois de suite 1 en lançant un dé", "Presque impossible"],
+        ];
+        const [ev, a] = R.pick(cas);
+        return qcm(`Où placer cet évènement sur une échelle de probabilité : « ${ev} » ?`, a, ["Impossible", "Presque impossible", "Une chance sur deux", "Presque certain", "Certain"].filter(x => x !== a),
+          { hint: "Combien de chances cet évènement a-t-il de se produire ?", why: `« ${ev} » : ${a.toLowerCase()}.` });
+      } },
+      { lv: [0, 2], skill: "Lancer de dé", f: (R, d) => {
+        const ev = R.pick([["6", 1], ["un nombre pair", 3], ["un nombre inférieur à 3", 2], ["un multiple de 3", 2], ["un nombre supérieur ou égal à 2", 5]]);
+        return qcmF(`On lance un dé équilibré à six faces. Quelle est la probabilité d'obtenir ${ev[0]} ?`, [ev[1], 6], [[1, ev[1] + 1], [ev[1], 10], [6, ev[1] * 6], [6 - ev[1], 6]],
+          { hint: "Compte les issues favorables parmi les 6 issues possibles.", why: `${ev[1]} issue${ev[1] > 1 ? "s" : ""} favorable${ev[1] > 1 ? "s" : ""} sur 6 : ${frac(ev[1], 6)}${pgcd(ev[1], 6) > 1 ? " = " + fracS(ev[1], 6) : ""}.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Urne", f: (R, d) => {
+        const r = R.int(1, 8), b = R.int(1, 8), v = R.int(1, 6), T = r + b + v, col = R.pick([["rouge", r], ["bleue", b], ["verte", v]]);
+        return qcmF(`Une urne contient ${bl(r, "rouge")}, ${bl(b, "bleue")} et ${bl(v, "verte")}, indiscernables au toucher. On tire une boule au hasard. Quelle est la probabilité qu'elle soit ${col[0]} ?`, [col[1], T], [[col[1], T - col[1]], [1, 3], [col[1], 10], [T - col[1], T]],
+          { hint: "Combien y a-t-il de boules en tout ?", why: `Il y a ${T} boules, dont ${col[1]} ${col[0]}${col[1] > 1 ? "s" : ""} : probabilité ${frac(col[1], T)}.` });
+      } },
+      { lv: [1, 3], skill: "Différentes écritures", f: (R) => {
+        const [n, dd, p] = R.pick([[1, 4, 25], [1, 2, 50], [3, 4, 75], [1, 5, 20], [1, 10, 10], [2, 5, 40]]);
+        return qcm(`La probabilité d'un évènement est ${frac(n, dd)}. Quelle autre écriture est correcte ?`, p + " %", [n + "," + dd, dd + " %", fmt(dd / n)],
+          { hint: `${frac(n, dd)} = ${n} ÷ ${dd}.`, why: `${frac(n, dd)} = ${fmt(n / dd)} = ${p} %.` });
+      } },
+      { lv: [0, 3], skill: "Une chance sur…", f: (R) => {
+        const k = R.pick([2, 3, 4, 5, 10]);
+        return qcmF(`Un évènement a « une chance sur ${k} » de se produire. Quelle est sa probabilité ?`, [1, k], [[k, 1], [1, k + 1], [k - 1, k], [1, 100]],
+          { hint: "Une chance sur " + k + ", c'est 1 issue favorable pour " + k + " possibles.", why: `Une chance sur ${k} : ${frac(1, k)}.` });
+      } },
+      { lv: [1, 3], skill: "Roue", f: (R) => {
+        const n = R.pick([4, 5, 8, 10]), k = R.int(1, n - 1), col = R.pick(["jaunes", "rouges", "bleus"]);
+        return qcmF(`Une roue de loterie est partagée en ${n} secteurs égaux, dont ${k} sont ${col}. On fait tourner la roue. Quelle est la probabilité de tomber sur un secteur ${col.replace(/s$/, "")} ?`, [k, n], [[k, n - k], [n - k, n], [1, k], [n, k]],
+          { hint: "Les secteurs sont égaux : chacun a la même chance.", why: `${k} secteurs favorables sur ${n} : ${frac(k, n)}${pgcd(k, n) > 1 ? " = " + fracS(k, n) : ""}.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Évènement contraire", f: (R) => {
+        const r = R.int(2, 9), T = r + R.int(2, 9), col = R.pick(["rouges", "noirs"]);
+        return qcmF(`Un sac contient ${T} jetons, dont ${r} ${col}. On tire un jeton au hasard. Quelle est la probabilité de ne pas tirer un jeton ${col.replace(/s$/, "")} ?`, [T - r, T], [[r, T], [1, r], [T - r, r], [T, T - r]],
+          { hint: "Compte les jetons qui ne sont pas " + col + ".", why: `${T} − ${r} = ${T - r} jetons favorables : ${frac(T - r, T)}. (On peut aussi calculer 1 − ${frac(r, T)}.)` });
+      } },
+      { lv: [2, 4], skill: "Fréquence observée", f: (R) => {
+        const N = R.pick([50, 100, 200]), k = R.int(N / 10, N / 3), p = k * 100 / N;
+        return num(`On a lancé un dé ${N} fois et obtenu le 6 ${k} fois. Quelle est la fréquence d'apparition du 6, en pourcentage ?`, p,
+          { unit: "%", hint: `Fréquence = ${frac(k, N)}.`, why: `${frac(k, N)} = ${fmt(k / N)} = ${fmt(p)} %. (La probabilité théorique est ${frac(1, 6)} ≈ 16,7 %.)` });
+      } },
+      { lv: [2, 4], skill: "Cartes", f: (R) => {
+        const ev = R.pick([["un cœur", 8], ["un as", 4], ["une carte rouge", 16], ["le roi de pique", 1], ["une figure (valet, dame ou roi)", 12]]);
+        return qcmF(`On tire une carte au hasard dans un jeu de 32 cartes (4 couleurs, 8 cartes par couleur : 7, 8, 9, 10, valet, dame, roi, as). Quelle est la probabilité de tirer ${ev[0]} ?`, [ev[1], 32], [[1, ev[1]], [ev[1], 52], [32 - ev[1], 32], [1, 32 - ev[1]]],
+          { hint: "Compte les cartes favorables parmi les 32.", why: `${ev[1]} carte${ev[1] > 1 ? "s" : ""} favorable${ev[1] > 1 ? "s" : ""} sur 32 : ${frac(ev[1], 32)}${pgcd(ev[1], 32) > 1 ? " = " + fracS(ev[1], 32) : ""}.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const cas = [
+          ["« J'ai obtenu pile 5 fois de suite, donc la prochaine fois j'aurai sûrement face »", false, "La pièce n'a pas de mémoire : la probabilité d'obtenir face reste " + frac(1, 2) + ".", "La pièce se souvient-elle des lancers précédents ?"],
+          ["« Une probabilité peut valoir 1,5 »", false, "Une probabilité est toujours comprise entre 0 et 1.", "Quelles sont la plus petite et la plus grande probabilité possibles ?"],
+          ["« Avec un dé équilibré, obtenir 6 est aussi probable qu'obtenir 1 »", true, "Toutes les faces ont la même probabilité : " + frac(1, 6) + ".", "Le dé est équilibré."],
+          ["« Si on lance un dé 6 fois, on obtient forcément un 6 »", false, "On peut très bien ne jamais obtenir 6 en 6 lancers : c'est le hasard.", "Le hasard garantit-il un résultat ?"],
+          ["« Une urne avec 2 boules rouges sur 4 donne la même chance de tirer rouge qu'une urne avec 5 boules rouges sur 10 »", true, `${frac(2, 4)} = ${frac(5, 10)} = ${frac(1, 2)}.`, "Compare les deux fractions."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", "Vrai seulement avec beaucoup de lancers"], hint, why });
+      } },
+      { lv: [3, 5], skill: "Choisir la meilleure urne", f: (R) => {
+        let a, A, b, B; do { a = R.int(1, 5); A = a + R.int(2, 6); b = R.int(1, 8); B = b + R.int(2, 9); } while (a * B === b * A);
+        const best = a / A > b / B ? "L'urne 1" : "L'urne 2";
+        return qcm(`L'urne 1 contient ${A} boules dont ${a} gagnantes ; l'urne 2 contient ${B} boules dont ${b} gagnantes. Dans quelle urne a-t-on le plus de chances de tirer une boule gagnante ?`, best, [best === "L'urne 1" ? "L'urne 2" : "L'urne 1", "Les chances sont égales", "On ne peut pas savoir"],
+          { hint: "Compare les deux probabilités, par exemple en les écrivant en décimal.", why: `Urne 1 : ${frac(a, A)} ≈ ${fmt(a / A, 2)} ; urne 2 : ${frac(b, B)} ≈ ${fmt(b / B, 2)}. ${best} donne plus de chances.` });
+      } },
+      { lv: [3, 5], skill: "Retrouver une composition", f: (R) => {
+        const [n, dd] = R.pick([[1, 4], [1, 3], [2, 5], [3, 10], [1, 5]]), T = dd * R.int(2, 6);
+        return num(`Un sac contient ${T} billes. La probabilité de tirer une bille bleue est ${frac(n, dd)}. Combien y a-t-il de billes bleues ?`, T * n / dd,
+          { unit: "billes", hint: `Calcule ${frac(n, dd)} de ${T}.`, why: `${frac(n, dd)} × ${T} = ${T * n / dd} billes bleues.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Deux évènements", f: (R) => {
+        return qcmF(`On lance un dé équilibré à six faces. Quelle est la probabilité d'obtenir un nombre pair ou un 5 ?`, [4, 6], [[3, 6], [1, 6], [5, 6], [4, 10]],
+          { hint: "Liste les issues favorables : 2, 4, 6… et 5.", why: `Issues favorables : 2, 4, 5, 6, soit 4 sur 6 : ${frac(4, 6)} = ${frac(2, 3)}.` });
+      } },
+      { lv: [4, 5], skill: "Ajouter des boules", f: (R) => {
+        const r = R.int(1, 4), b = R.int(3, 8), T = r + b, k = b - r;
+        return num(`Une urne contient ${r} boules rouges et ${b} boules bleues. Combien de boules rouges faut-il ajouter pour avoir autant de chances de tirer une rouge qu'une bleue ?`, k,
+          { unit: "boules", hint: "Il faut autant de boules rouges que de boules bleues.", why: `Il faut ${b} rouges : ${b} − ${r} = ${k} boules à ajouter. La probabilité vaut alors ${frac(1, 2)}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : la roue truquée ?", f: (R) => {
+        const N = 600, ex = N / 6, k = R.pick([ex - 4, ex + 3, ex + 6, ex - 7, 230, 40]), fair = Math.abs(k - ex) < 20;
+        return qcm(`On lance un dé ${N} fois et le 6 sort ${k} fois. Que peut-on penser ?`, fair ? "Le résultat est compatible avec un dé équilibré" : "Le dé semble truqué", [fair ? "Le dé semble truqué" : "Le résultat est compatible avec un dé équilibré", "Le dé est forcément truqué", "Le 6 sortira moins souvent ensuite"],
+          { hint: `Avec un dé équilibré, on s'attend à environ ${N} ÷ 6 = ${ex} fois le 6.`, why: `On attend environ ${ex} fois le 6. ${k} est ${fair ? "proche de " + ex + " : c'est compatible avec un dé équilibré" : "très loin de " + ex + " : le dé semble truqué"}. (Une fréquence n'est jamais exactement égale à la probabilité.)` });
+      } },
+    ],
+  }));
+})();
+
+// ---- gen_5e_c.js ----
+// ===================================================================
+// Maths Expédition — 5e : Triangles · Angles · Parallélogrammes · Symétries ·
+// Solides · Périmètres et aires
+// ===================================================================
+(() => {
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  const robust = tpls => tpls.map(t => ({ ...t, f: (R, d) => {
+    for (let k = 0; k < 40; k++) { try { return t.f(R, d); } catch (e) { if (!/moins de 3 distracteurs/.test(e.message)) throw e; } }
+    return t.f(R, d);
+  } }));
+  const VOW = PRENOMS.filter(n => /^[AEIOUÉÈH]/.test(n));
+  const ELIDE = new RegExp("(^|[^\\wÀ-ÿ'])(de|que|De|Que) (" + VOW.join("|") + ")(?![\\wÀ-ÿ])", "g");
+  const elide = x => (typeof x === "string" ? x.replace(ELIDE, (m, b, w, n) => b + ({ de: "d'", que: "qu'", De: "D'", Que: "Qu'" })[w] + n) : x);
+  const polish = def => { def.templates = robust(def.templates).map(t => ({ ...t, f: (R, d) => { const q = t.f(R, d); for (const k of ["t", "a", "hint", "why"]) q[k] = elide(q[k]); if (q.opts) q.opts = q.opts.map(elide); return q; } })); return def; };
+  const hat = (p, q, r) => p + q + "̂" + r;                 // angle ABC avec un chapeau sur B
+  const rad = a => a * Math.PI / 180;
+  const PI = 3.14, piTxt = "π ≈ 3,14";
+  const coord = (x, y) => `(${fmt(x)} ; ${fmt(y)})`;
+  const vf4 = (t, ok, why, hint, extra = "Vrai seulement pour les triangles") => vf(t, ok, { choices: ["Vrai", "Faux", "On ne peut pas savoir", extra], hint, why });
+
+  // triangle ABC dont les angles en A et B sont donnés (degrés) : coordonnées dans un cadre 320 × 220
+  function triPts(a, b) {
+    const c = 180 - a - b, L = 1, AC = L * Math.sin(rad(b)) / Math.sin(rad(c));
+    let P = [[0, 0], [L, 0], [AC * Math.cos(rad(a)), -AC * Math.sin(rad(a))]];
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), k = Math.min(240 / w, 150 / h);
+    return P.map(p => [40 + (p[0] - Math.min(...xs)) * k, 190 + (p[1] - Math.max(...ys)) * k]);
+  }
+  // figure d'un triangle avec des étiquettes d'angles aux sommets (labels[i] au sommet i)
+  function triFig(a, b, labels, names = ["A", "B", "C"], extra = {}) {
+    const P = triPts(a, b);
+    let s = polyFig(P, Object.assign({ names, w: 320, h: 220 }, extra)).replace("</svg>", "");
+    labels.forEach((lab, i) => { if (lab) s += angleArc(P[i], P[(i + 1) % 3], P[(i + 2) % 3], 24, lab); });
+    return s + SV.close;
+  }
+  // deux droites (horizontales) coupées par une sécante ; angles numérotés 1 à 8
+  // en haut (point P) : 1 = haut-droite, 2 = haut-gauche, 3 = bas-gauche, 4 = bas-droite ; en bas (Q) : 5 à 8 dans le même ordre
+  function secFig(tilt = 60, labels = {}) {
+    const W = 380, H = 240, y1 = 80, y2 = 170, t = rad(tilt), dx = (y2 - y1) / Math.tan(t), P = [170, y1], Q = [170 - dx, y2];
+    let s = SV.open(W, H) + SV.line(20, y1, W - 20, y1) + SV.line(20, y2, W - 20, y2);
+    const ext = 70, ux = Math.cos(t), uy = -Math.sin(t);
+    s += SV.line(Q[0] - ux * ext, Q[1] - uy * ext, P[0] + ux * ext, P[1] + uy * ext) + SV.text(W - 26, y1 - 8, "(d)", "tx sm") + SV.text(W - 26, y2 - 8, "(d')", "tx sm");
+    const dirs = [tilt / 2, (180 + tilt) / 2, 180 + tilt / 2, (360 + 180 + tilt) / 2];   // bissectrices des 4 secteurs
+    [[P, 0], [Q, 4]].forEach(([C, off]) => dirs.forEach((dg, i) => {
+      const lab = labels[off + i + 1]; if (lab === undefined) return;
+      s += SV.text(C[0] + 36 * Math.cos(rad(dg)), C[1] - 36 * Math.sin(rad(dg)) + 5, lab, "tx strong");
+    }));
+    return s + SV.close;
+  }
+  // parallélogramme ABCD (base b, côté oblique décalé de dx, hauteur h) dans un cadre
+  function paraFig(o = {}) {
+    const { dx = 60, names = ["A", "B", "C", "D"], sides = [], ticks = [], rights = [], diag = false, hgt = "" } = o;
+    const P = [[40, 180], [240, 180], [240 + dx, 60], [40 + dx, 60]];
+    let s = polyFig(P, { names, sides, ticks, rights, w: 380, h: 220 }).replace("</svg>", "");
+    if (diag) s += SV.line(...P[0], ...P[2], "ln") + SV.line(...P[1], ...P[3], "ln") + SV.text((P[0][0] + P[2][0]) / 2 + 4, (P[0][1] + P[2][1]) / 2 + 18, "O", "tx strong");
+    if (hgt) s += `<line class="ln" stroke-dasharray="6 4" x1="${P[3][0]}" y1="60" x2="${P[3][0]}" y2="180"/>` + rightMark([P[3][0], 180], [P[3][0] + 10, 180], [P[3][0], 60], 10) + SV.text(P[3][0] + 8, 125, hgt, "tx", "start");
+    return s + SV.close;
+  }
+
+  // =================================================================
+  // 5e · TRIANGLES
+  // =================================================================
+  chapter("5e", "Triangles", polish({
+    lesson: [
+      "Dans un triangle, la somme des mesures des trois angles est égale à 180°. On le démontre en traçant la parallèle à un côté passant par le sommet opposé (angles alternes-internes).",
+      "Dans un triangle isocèle, les deux angles à la base ont la même mesure. Dans un triangle équilatéral, les trois angles mesurent 60°.",
+      "On peut construire un triangle si la plus grande longueur est inférieure à la somme des deux autres (inégalité triangulaire).",
+      "La médiatrice d'un segment est la droite perpendiculaire à ce segment passant par son milieu. Les trois médiatrices d'un triangle se coupent au centre du cercle circonscrit. Pour un triangle rectangle, ce centre est le milieu de l'hypoténuse.",
+      "Une hauteur passe par un sommet et est perpendiculaire au côté opposé ; une médiane relie un sommet au milieu du côté opposé. Les trois hauteurs sont concourantes. Une médiane partage le triangle en deux triangles de même aire.",
+      "Aire d'un triangle = " + frac("base × hauteur", 2) + ".",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Somme des angles", f: (R) => qcm("Combien vaut la somme des mesures des trois angles d'un triangle ?", "180°", ["360°", "90°", "Cela dépend du triangle"],
+        { hint: "Pense à l'angle plat.", why: "Dans tout triangle, la somme des angles vaut 180° (un angle plat)." }) },
+      { lv: [0, 2], skill: "Troisième angle", f: (R, d) => {
+        let a, b; do { a = R.int(25, 100); b = R.int(25, 100); } while (a + b > 155 || a === b);
+        const c = 180 - a - b, o = { fig: triFig(a, b, [deg(a), deg(b), "?"]), hint: "La somme des trois angles vaut 180°.", why: `${hat("A", "C", "B")} = 180° − ${a}° − ${b}° = ${c}°.` };
+        if (d >= 1) return num(`Dans le triangle ABC, ${hat("B", "A", "C")} = ${a}° et ${hat("A", "B", "C")} = ${b}°. Combien mesure ${hat("A", "C", "B")} ?`, c, Object.assign(o, { unit: "°" }));
+        return qcm(`Dans le triangle ABC, ${hat("B", "A", "C")} = ${a}° et ${hat("A", "B", "C")} = ${b}°. Combien mesure ${hat("A", "C", "B")} ?`, deg(c), [deg(360 - a - b), deg(a + b), deg(Math.abs(180 - a - b - 10))], o);
+      } },
+      { lv: [0, 2], skill: "Nature d'un triangle codé", f: (R) => {
+        const k = R.int(0, 3);
+        const F = [
+          [triFig(70, 40, [], undefined, { ticks: [0, 1, 1] }), "Isocèle en C"], // AB pas codé ; BC et CA codés → isocèle en C
+          [triFig(60, 60, [], undefined, { ticks: [1, 1, 1] }), "Équilatéral"],
+          [triFig(90, 35, [], undefined, { rights: [0] }), "Rectangle en A"],
+          [triFig(90, 45, [], undefined, { rights: [0], ticks: [1, 0, 1] }), "Rectangle isocèle en A"],
+        ][k];
+        return qcm("D'après le codage, quelle est la nature du triangle ABC ?", F[1], ["Isocèle en C", "Équilatéral", "Rectangle en A", "Rectangle isocèle en A", "Quelconque"].filter(x => x !== F[1]),
+          { fig: F[0], hint: "Les petits traits indiquent des côtés de même longueur ; le carré indique un angle droit.", why: `Le codage montre un triangle ${F[1].toLowerCase()}.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [1, 3], skill: "Triangle isocèle", f: (R, d) => {
+        const apex = 2 * R.int(10, 70), base = (180 - apex) / 2, rev = d >= 2 && R.bool();
+        if (rev) return num(`ABC est isocèle en A et ${hat("A", "B", "C")} = ${base}°. Combien mesure ${hat("B", "A", "C")} ?`, apex,
+          { unit: "°", fig: triFig(base, base, [deg(base), "", "?"], ["B", "C", "A"], { ticks: [0, 1, 1] }), hint: "Les deux angles à la base sont égaux.", why: `${hat("A", "C", "B")} = ${hat("A", "B", "C")} = ${base}°, donc ${hat("B", "A", "C")} = 180° − 2 × ${base}° = ${apex}°.` });
+        return num(`ABC est isocèle en A et ${hat("B", "A", "C")} = ${apex}°. Combien mesure ${hat("A", "B", "C")} ?`, base,
+          { unit: "°", fig: triFig(base, base, ["?", "", deg(apex)], ["B", "C", "A"], { ticks: [0, 1, 1] }), hint: "Les deux angles à la base sont égaux, et la somme vaut 180°.", why: `(180° − ${apex}°) ÷ 2 = ${base}°.` });
+      } },
+      { lv: [1, 3], skill: "Inégalité triangulaire", f: (R) => {
+        const a = R.int(3, 8), b = R.int(3, 8), ok = R.bool(), c = ok ? R.int(Math.abs(a - b) + 1, a + b - 1) : R.pick([a + b, a + b + R.int(1, 4)]);
+        return qcm(`Peut-on construire un triangle dont les côtés mesurent ${a} cm, ${b} cm et ${c} cm ?`, ok ? "Oui" : c === a + b ? "Non, les trois points seraient alignés" : "Non, c'est impossible",
+          ok ? ["Non, c'est impossible", "Non, les trois points seraient alignés", "Seulement si c'est un triangle rectangle"] : c === a + b ? ["Oui", "Non, c'est impossible", "Seulement si c'est un triangle rectangle"] : ["Oui", "Non, les trois points seraient alignés", "Seulement si c'est un triangle rectangle"],
+          { hint: "Compare la plus grande longueur à la somme des deux autres.", why: (() => { const L = [a, b, c].sort((x, y) => y - x); return `${L[1]} + ${L[2]} = ${L[1] + L[2]} ; la plus grande longueur est ${L[0]}. ${L[0] < L[1] + L[2] ? "Elle est plus petite : le triangle existe." : L[0] === L[1] + L[2] ? "Elle est égale : les trois points sont alignés, le triangle est « aplati »." : "Elle est plus grande : le triangle n'existe pas."}`; })() });
+      } },
+      { lv: [1, 3], skill: "Droites remarquables", f: (R) => {
+        const cas = [
+          ["Comment s'appelle la droite perpendiculaire à un segment passant par son milieu ?", "La médiatrice", ["La hauteur", "La médiane", "La bissectrice"]],
+          ["Dans un triangle, comment s'appelle la droite qui passe par un sommet et qui est perpendiculaire au côté opposé ?", "Une hauteur", ["Une médiatrice", "Une médiane", "Une bissectrice"]],
+          ["Dans un triangle, comment s'appelle le segment qui relie un sommet au milieu du côté opposé ?", "Une médiane", ["Une hauteur", "Une médiatrice", "Une diagonale"]],
+          ["En quel point se coupent les trois médiatrices d'un triangle ?", "Au centre du cercle circonscrit", ["Au milieu du plus grand côté, toujours", "À un sommet du triangle", "Elles ne se coupent pas"]],
+        ];
+        const [t, a, w] = R.pick(cas);
+        return qcm(t, a, w, { hint: "Médiatrice : milieu + perpendiculaire. Hauteur : sommet + perpendiculaire. Médiane : sommet + milieu.", why: `${a}.` });
+      } },
+      { lv: [0, 3], skill: "Triangles particuliers", f: (R) => {
+        const k = R.int(0, 2);
+        if (k === 0) return num("Combien mesure chaque angle d'un triangle équilatéral ?", 60, { unit: "°", hint: "Les trois angles sont égaux et leur somme vaut 180°.", why: "180° ÷ 3 = 60°." });
+        if (k === 1) return num("Combien mesure chacun des angles aigus d'un triangle rectangle isocèle ?", 45, { unit: "°", hint: "L'angle droit vaut 90° ; les deux autres sont égaux.", why: "(180° − 90°) ÷ 2 = 45°." });
+        const a = R.int(20, 70);
+        return num(`Dans un triangle rectangle, l'un des angles aigus mesure ${a}°. Combien mesure l'autre angle aigu ?`, 90 - a, { unit: "°", hint: "Les deux angles aigus d'un triangle rectangle totalisent 90°.", why: `180° − 90° − ${a}° = ${90 - a}°.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Aire d'un triangle", f: (R) => {
+        const b = R.int(3, 14), h = R.int(2, 10), A = b * h / 2;
+        const kx = 260 / b, ky = Math.min(140 / h, kx * 1.3), P = [[40, 180], [40 + b * kx, 180], [40 + R.int(1, b - 1) * kx, 180 - h * ky]];
+        let fig = polyFig(P, { names: ["A", "B", "C"], sides: [b + " cm"], w: 360, h: 220 }).replace("</svg>", "");
+        fig += `<line class="ln" stroke-dasharray="6 4" x1="${P[2][0]}" y1="${P[2][1]}" x2="${P[2][0]}" y2="180"/>` + rightMark([P[2][0], 180], [P[2][0] + 10, 180], P[2], 10) + SV.text(P[2][0] + 6, (P[2][1] + 180) / 2, h + " cm", "tx", "start") + SV.close;
+        return num("Quelle est l'aire du triangle ABC ?", A, { unit: "cm²", fig, hint: "Aire = base × hauteur ÷ 2.", why: `${b} × ${h} ÷ 2 = ${fmt(A)} cm².` });
+      } },
+      { lv: [2, 4], skill: "Cercle circonscrit", f: (R) => {
+        const hyp = 2 * R.int(3, 9);
+        return num(`ABC est un triangle rectangle en A tel que BC = ${hyp} cm. Quel est le rayon de son cercle circonscrit ?`, hyp / 2,
+          { unit: "cm", hint: "Le centre du cercle circonscrit à un triangle rectangle est le milieu de l'hypoténuse.", why: `Le centre est le milieu de [BC], donc le rayon vaut ${hyp} ÷ 2 = ${hyp / 2} cm.` });
+      } },
+      { lv: [2, 4], skill: "Médiatrice", f: (R) => {
+        const d1 = R.dec(2, 9, 1);
+        return num(`M est un point de la médiatrice du segment [AB], et MA = ${fmt(d1)} cm. Combien mesure MB ?`, d1,
+          { unit: "cm", hint: "Tout point de la médiatrice d'un segment est à égale distance de ses extrémités.", why: `M est sur la médiatrice de [AB], donc MB = MA = ${fmt(d1)} cm.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(95, 120), b = R.int(65, 90);
+        const cas = [
+          [`« Un triangle peut avoir deux angles droits »`, false, "90° + 90° = 180° : il ne resterait rien pour le troisième angle.", "Pense à la somme des angles."],
+          [`« Un triangle peut avoir un angle de ${a}° et un angle de ${b}° »`, false, `${a}° + ${b}° = ${a + b}°, plus que 180°.`, "Additionne les deux angles."],
+          [`« Un triangle équilatéral est aussi isocèle »`, true, "Il a trois côtés égaux, donc au moins deux : il est isocèle (et même en ses trois sommets).", "Que faut-il pour être isocèle ?"],
+          [`« Une médiane partage un triangle en deux triangles de même aire »`, true, "Les deux triangles ont des bases égales (le milieu partage le côté en deux) et la même hauteur.", "Compare les bases et les hauteurs des deux triangles."],
+          [`« Une hauteur passe toujours par le milieu du côté opposé »`, false, "C'est la médiane qui passe par le milieu ; la hauteur est perpendiculaire au côté opposé. Elles ne coïncident que dans certains triangles (isocèles).", "Quelle est la différence entre hauteur et médiane ?"],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf4(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, why, hint, "Vrai seulement pour les triangles rectangles");
+      } },
+      { lv: [3, 5], skill: "Angle extérieur", f: (R) => {
+        const a = R.int(30, 80), b = R.int(30, 80);
+        return num(`Dans le triangle ABC, ${hat("B", "A", "C")} = ${a}° et ${hat("A", "B", "C")} = ${b}°. On prolonge [BC] au-delà de C par un point D. Combien mesure l'angle ${hat("A", "C", "D")} ?`, a + b,
+          { unit: "°", hint: `Calcule d'abord ${hat("A", "C", "B")}, puis utilise l'angle plat ${hat("B", "C", "D")}.`, why: `${hat("A", "C", "B")} = 180° − ${a}° − ${b}° = ${180 - a - b}°. Puis ${hat("A", "C", "D")} = 180° − ${180 - a - b}° = ${a + b}°.` });
+      } },
+      { lv: [3, 5], skill: "Hauteur à partir de l'aire", f: (R) => {
+        const b = R.int(4, 12), h = R.int(3, 10), A = b * h / 2;
+        return num(`Un triangle a une aire de ${fmt(A)} cm² et une base de ${b} cm. Quelle est la hauteur relative à cette base ?`, h,
+          { unit: "cm", hint: "Aire = base × hauteur ÷ 2, donc hauteur = 2 × aire ÷ base.", why: `2 × ${fmt(A)} ÷ ${b} = ${h} cm.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Médiane et aire", f: (R) => {
+        const b = 2 * R.int(3, 8), h = R.int(3, 9), A = b * h / 2;
+        return num(`ABC est un triangle de base BC = ${b} cm et de hauteur ${h} cm. M est le milieu de [BC]. Quelle est l'aire du triangle ABM ?`, A / 2,
+          { unit: "cm²", hint: "La médiane [AM] partage le triangle en deux triangles de même aire.", why: `Aire de ABC : ${b} × ${h} ÷ 2 = ${fmt(A)} cm². ABM en est la moitié : ${fmt(A / 2)} cm².` });
+      } },
+      { lv: [4, 5], skill: "Problème d'angles", f: (R) => {
+        const k = R.pick([2, 3, 4]), x = 180 / (k + 2), mot = { 2: "le double", 3: "le triple", 4: "le quadruple" }[k];
+        return num(`ABC est un triangle isocèle en A. L'angle au sommet ${hat("B", "A", "C")} mesure ${mot} de ${hat("A", "B", "C")}. Combien mesure ${hat("A", "B", "C")} ?`, x,
+          { unit: "°", hint: `Appelle x la mesure de ${hat("A", "B", "C")} : les angles valent x, x et ${k}x.`, why: `x + x + ${k}x = 180°, donc ${k + 2}x = 180° et x = ${fmt(x)}°.` });
+      } },
+      { lv: [5, 5], skill: "Défi : angles en proportion", f: (R) => {
+        const [p, q, r] = R.pick([[1, 2, 3], [1, 1, 4], [2, 3, 4], [1, 3, 5], [3, 4, 5], [1, 2, 6]]), k = 180 / (p + q + r);
+        return num(`Les angles d'un triangle sont proportionnels à ${p}, ${q} et ${r}. Combien mesure le plus grand angle ?`, r * k,
+          { unit: "°", hint: `Les angles valent ${p}k, ${q}k et ${r}k, et leur somme vaut 180°.`, why: `${p + q + r}k = 180°, donc k = ${fmt(k)}°. Le plus grand angle vaut ${r} × ${fmt(k)} = ${fmt(r * k)}°.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · ANGLES
+  // =================================================================
+  chapter("5e", "Angles", polish({
+    lesson: [
+      "Un angle aigu mesure moins de 90°, un angle droit 90°, un angle obtus entre 90° et 180°, un angle plat 180°.",
+      "Deux angles adjacents ont le même sommet, un côté commun, et sont situés de part et d'autre de ce côté. Deux angles sont supplémentaires si leur somme vaut 180°, complémentaires si elle vaut 90°.",
+      "Deux angles opposés par le sommet ont la même mesure.",
+      "Deux droites coupées par une sécante forment des angles alternes-internes (entre les deux droites, de part et d'autre de la sécante) et des angles correspondants (du même côté de la sécante, placés de la même façon).",
+      "Si deux droites parallèles sont coupées par une sécante, les angles alternes-internes sont égaux et les angles correspondants sont égaux. Réciproquement, si deux angles alternes-internes (ou correspondants) sont égaux, les droites sont parallèles.",
+      "La bissectrice d'un angle le partage en deux angles de même mesure. Les angles d'une équerre mesurent 90°, 60° et 30° (ou 90°, 45° et 45°).",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Nature d'un angle", f: (R) => {
+        const m = R.pick([R.int(10, 85), R.int(95, 175), 90, 180]);
+        const n = m < 90 ? "Aigu" : m === 90 ? "Droit" : m < 180 ? "Obtus" : "Plat";
+        return qcm(`Un angle mesure ${m}°. Quelle est sa nature ?`, n, ["Aigu", "Droit", "Obtus", "Plat"].filter(x => x !== n),
+          { hint: "Compare la mesure à 90° et à 180°.", why: `${m}° : angle ${n.toLowerCase()}.` });
+      } },
+      { lv: [0, 2], skill: "Supplémentaire et complémentaire", f: (R, d) => {
+        const sup = R.bool(), a = sup ? R.int(20, 160) : R.int(10, 80), v = (sup ? 180 : 90) - a;
+        const t = `Deux angles sont ${sup ? "supplémentaires" : "complémentaires"}. L'un mesure ${a}°. Combien mesure l'autre ?`;
+        const o = { hint: sup ? "Supplémentaires : la somme vaut 180°." : "Complémentaires : la somme vaut 90°.", why: `${sup ? 180 : 90}° − ${a}° = ${v}°.` };
+        if (d >= 1) return num(t, v, Object.assign(o, { unit: "°" }));
+        return qcm(t, deg(v), [deg((sup ? 90 : 180) - a), deg(a), deg(360 - a)].filter(x => !x.startsWith("−")), o);
+      } },
+      { lv: [0, 2], skill: "Opposés par le sommet", f: (R, d) => {
+        const a = R.int(25, 75);
+        const fig = secFig(a, { 1: deg(a), 3: "?" }).replace(/<line class="ln" x1="20" y1="170"[^>]*\/>/, "").replace(/<text[^>]*>\(d'\)<\/text>/, "");
+        const t = `Deux droites sécantes forment un angle de ${a}°. Combien mesure l'angle qui lui est opposé par le sommet ?`;
+        const o = { fig, hint: "Deux angles opposés par le sommet ont la même mesure.", why: `Les angles opposés par le sommet sont égaux : ${a}°.` };
+        if (d >= 1) return num(t, a, Object.assign(o, { unit: "°" }));
+        return qcm(t, deg(a), [deg(180 - a), deg(90 - a), deg(360 - a)], o);
+      } },
+      { lv: [0, 1], skill: "Équerre", f: (R) => qcm("Quelles sont les mesures des angles d'une équerre de type « 30°-60° » ?", "90°, 60° et 30°", ["90°, 90° et 30°", "60°, 60° et 60°", "90°, 45° et 30°"],
+        { hint: "La somme des trois angles d'un triangle vaut 180°.", why: "90° + 60° + 30° = 180°." }) },
+      // ---------- Temple des nombres ----------
+      { lv: [1, 3], skill: "Reconnaître alternes-internes et correspondants", f: (R) => {
+        const pairs = [[[4, 6], "Alternes-internes"], [[3, 5], "Alternes-internes"], [[1, 5], "Correspondants"], [[2, 6], "Correspondants"], [[4, 8], "Correspondants"], [[1, 3], "Opposés par le sommet"], [[1, 2], "Adjacents supplémentaires"]];
+        const [[i, j], ans] = R.pick(pairs);
+        return qcm(`Sur la figure, comment qualifie-t-on les angles notés ${i} et ${j} ?`, ans, ["Alternes-internes", "Correspondants", "Opposés par le sommet", "Adjacents supplémentaires"].filter(x => x !== ans),
+          { fig: secFig(60, { [i]: i, [j]: j }), hint: "Entre les droites et de part et d'autre de la sécante : alternes-internes. Même position aux deux intersections : correspondants.", why: `Les angles ${i} et ${j} sont ${ans.toLowerCase()}.` });
+      } },
+      { lv: [0, 3], skill: "Bissectrice", f: (R, d) => {
+        const a = 2 * R.int(15, 85);
+        return num(`La demi-droite [Oz) est la bissectrice de l'angle ${hat("x", "O", "y")}, qui mesure ${a}°. Combien mesure ${hat("x", "O", "z")} ?`, a / 2,
+          { unit: "°", hint: "La bissectrice partage l'angle en deux angles égaux.", why: `${a}° ÷ 2 = ${a / 2}°.` });
+      } },
+      { lv: [1, 3], skill: "Angles adjacents", f: (R) => {
+        const a = R.int(20, 70), b = R.int(20, 80);
+        return num(`Les angles ${hat("x", "O", "y")} et ${hat("y", "O", "z")} sont adjacents. ${hat("x", "O", "y")} = ${a}° et ${hat("y", "O", "z")} = ${b}°. Combien mesure ${hat("x", "O", "z")} ?`, a + b,
+          { unit: "°", hint: "Les deux angles sont côte à côte : leurs mesures s'additionnent.", why: `${a}° + ${b}° = ${a + b}°.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Parallèles : angles égaux", f: (R) => {
+        const a = R.int(40, 80), [i, j, rel] = R.pick([[4, 6, "alternes-internes"], [3, 5, "alternes-internes"], [1, 5, "correspondants"], [2, 6, "correspondants"]]);
+        const vI = [a, 180 - a, a, 180 - a][(i - 1) % 4];
+        return num(`Les droites (d) et (d') sont parallèles. L'angle ${i} mesure ${vI}°. Combien mesure l'angle ${j} ?`, vI,
+          { unit: "°", fig: secFig(a, { [i]: deg(vI), [j]: "?" }), hint: `Les angles ${i} et ${j} sont ${rel}.`, why: `Les droites sont parallèles et les angles ${i} et ${j} sont ${rel}, donc ils sont égaux : ${vI}°.` });
+      } },
+      { lv: [2, 4], skill: "Démontrer un parallélisme", f: (R) => {
+        const a = R.int(40, 80), eq = R.bool(), b = eq ? a : a + R.pick([-3, 2, 4]);
+        return qcm(`Sur la figure, l'angle 4 mesure ${a}° et l'angle 6 mesure ${b}°. Les droites (d) et (d') sont-elles parallèles ?`, eq ? "Oui, car les angles alternes-internes sont égaux" : "Non, car les angles alternes-internes ne sont pas égaux",
+          [eq ? "Non, car les angles alternes-internes ne sont pas égaux" : "Oui, car les angles alternes-internes sont égaux", "Oui, car les angles sont aigus", "On ne peut pas savoir"],
+          { fig: secFig(60, { 4: deg(a), 6: deg(b) }), hint: "Les angles 4 et 6 sont alternes-internes.", why: eq ? "Deux angles alternes-internes égaux : les droites sont parallèles." : `${a}° ≠ ${b}° : si les droites étaient parallèles, ces angles seraient égaux. Elles ne sont donc pas parallèles.` });
+      } },
+      { lv: [2, 4], skill: "Angle plat", f: (R) => {
+        const a = R.int(20, 80), b = R.int(20, 160 - a);
+        return num(`Trois angles adjacents forment un angle plat. Deux d'entre eux mesurent ${a}° et ${b}°. Combien mesure le troisième ?`, 180 - a - b,
+          { unit: "°", hint: "Un angle plat mesure 180°.", why: `180° − ${a}° − ${b}° = ${180 - a - b}°.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const a = R.int(30, 80);
+        const cas = [
+          [`« Deux angles opposés par le sommet sont toujours égaux »`, true, "C'est une propriété : ils ont la même mesure.", "Revois la propriété des angles opposés par le sommet."],
+          [`« Deux angles alternes-internes sont toujours égaux »`, false, "Ils ne sont égaux que si les deux droites sont parallèles.", "Quelle condition faut-il sur les droites ?"],
+          [`« Deux angles supplémentaires peuvent être tous les deux obtus »`, false, "Deux angles obtus dépassent chacun 90° : leur somme dépasse 180°.", "Additionne deux angles obtus."],
+          [`« Un angle de ${a}° et un angle de ${90 - a}° sont complémentaires »`, true, `${a}° + ${90 - a}° = 90°.`, "Additionne-les."],
+          [`« Deux angles adjacents sont toujours supplémentaires »`, false, "Adjacents signifie seulement « côte à côte » : leur somme peut valoir n'importe quoi.", "Que signifie « adjacents » ?"],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf4(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, why, hint, "Vrai seulement pour des angles aigus");
+      } },
+      { lv: [3, 5], skill: "Parallèles : angle supplémentaire", f: (R) => {
+        const a = R.int(40, 80);
+        return num(`Les droites (d) et (d') sont parallèles. L'angle 1 mesure ${a}°. Combien mesure l'angle 6 ?`, 180 - a,
+          { unit: "°", fig: secFig(a, { 1: deg(a), 6: "?" }), hint: "L'angle 1 est correspondant à l'angle 5, et les angles 5 et 6 sont adjacents supplémentaires.", why: `Angle 5 = angle 1 = ${a}° (correspondants, droites parallèles). Angle 6 = 180° − ${a}° = ${180 - a}°.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Aiguilles d'une horloge", f: (R) => {
+        const h = R.int(1, 11), a = Math.min(30 * h, 360 - 30 * h);
+        return num(`Quel est le plus petit angle formé par les deux aiguilles d'une horloge à ${h} h pile ?`, a,
+          { unit: "°", hint: "Le cadran (360°) est partagé en 12 heures.", why: `Une heure correspond à 360° ÷ 12 = 30°. À ${h} h : ${h} × 30° = ${30 * h}°${30 * h > 180 ? `, et le plus petit angle est 360° − ${30 * h}° = ${a}°` : ""}.` });
+      } },
+      { lv: [4, 5], skill: "Bissectrices et angle plat", f: (R) => qcm("Deux angles adjacents supplémentaires ont chacun leur bissectrice. Quel angle forment ces deux bissectrices ?", "90°", ["180°", "45°", "Cela dépend des angles"],
+        { hint: "Appelle a et b les deux angles : a + b = 180°.", why: "L'angle entre les bissectrices vaut a ÷ 2 + b ÷ 2 = (a + b) ÷ 2 = 180° ÷ 2 = 90°." }) },
+      { lv: [4, 5], skill: "Triangle et parallèle", f: (R) => {
+        const a = R.int(35, 75), b = R.int(35, 75);
+        return num(`ABC est un triangle avec ${hat("A", "B", "C")} = ${a}° et ${hat("A", "C", "B")} = ${b}°. La droite (d) passe par A et est parallèle à (BC). Combien mesure l'angle entre (d) et [AB], situé du côté de B ?`, a,
+          { unit: "°", hint: "Cet angle et l'angle en B sont alternes-internes.", why: `Les droites (d) et (BC) sont parallèles, coupées par la sécante (AB) : les angles alternes-internes sont égaux, donc ${a}°. (C'est l'idée de la démonstration de la somme des angles du triangle.)` });
+      } },
+      { lv: [5, 5], skill: "Défi : chaîne d'angles", f: (R) => {
+        const a = R.int(40, 75);
+        return num(`(d) et (d') sont parallèles. L'angle 2 mesure ${180 - a}°. Combien mesure l'angle 8 ?`, 180 - a,
+          { unit: "°", fig: secFig(a, { 2: deg(180 - a), 8: "?" }), hint: "Passe par l'angle 4 (opposé par le sommet à l'angle 2), puis par les correspondants.", why: `Angle 4 = angle 2 = ${180 - a}° (opposés par le sommet) ; angle 8 = angle 4 (correspondants, droites parallèles) = ${180 - a}°.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · PARALLÉLOGRAMMES
+  // =================================================================
+  chapter("5e", "Parallélogrammes", polish({
+    lesson: [
+      "Un parallélogramme est un quadrilatère dont les côtés opposés sont parallèles deux à deux.",
+      "Dans un parallélogramme, les côtés opposés ont la même longueur, les diagonales se coupent en leur milieu, les angles opposés sont égaux et deux angles consécutifs sont supplémentaires.",
+      "Un quadrilatère dont les diagonales se coupent en leur milieu est un parallélogramme.",
+      "Un rectangle est un parallélogramme qui a un angle droit (ses diagonales ont la même longueur). Un losange est un parallélogramme qui a deux côtés consécutifs égaux (ses diagonales sont perpendiculaires). Un carré est à la fois un rectangle et un losange.",
+      "Aire d'un parallélogramme = base × hauteur. 1 m² = 100 dm² = 10 000 cm².",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Définition", f: (R) => qcm("Qu'est-ce qu'un parallélogramme ?", "Un quadrilatère dont les côtés opposés sont parallèles", ["Un quadrilatère qui a quatre angles droits", "Un quadrilatère qui a quatre côtés égaux", "Un triangle dont deux côtés sont parallèles"],
+        { hint: "Le nom contient le mot « parallèle ».", why: "Un parallélogramme est un quadrilatère dont les côtés opposés sont parallèles deux à deux." }) },
+      { lv: [0, 2], skill: "Côtés opposés", f: (R, d) => {
+        const a = R.dec(3, 9, 1), b = R.dec(2, 6, 1);
+        return num(`ABCD est un parallélogramme avec AB = ${fmt(a)} cm et BC = ${fmt(b)} cm. Combien mesure CD ?`, a,
+          { unit: "cm", fig: paraFig({ sides: [fmt(a) + " cm", fmt(b) + " cm", "?"] }), hint: "Dans un parallélogramme, les côtés opposés ont la même longueur.", why: `[CD] est opposé à [AB], donc CD = AB = ${fmt(a)} cm.` });
+      } },
+      { lv: [0, 2], skill: "Diagonales", f: (R) => {
+        const AC = R.dec(4, 14, 1), ask = R.bool();
+        if (ask) return num(`ABCD est un parallélogramme de centre O, et AC = ${fmt(AC)} cm. Combien mesure AO ?`, clean(AC / 2),
+          { unit: "cm", fig: paraFig({ diag: true }), hint: "Les diagonales d'un parallélogramme se coupent en leur milieu.", why: `O est le milieu de [AC], donc AO = ${fmt(AC)} ÷ 2 = ${fmt(AC / 2)} cm.` });
+        const BO = R.dec(2, 7, 1);
+        return num(`ABCD est un parallélogramme de centre O, et OB = ${fmt(BO)} cm. Combien mesure BD ?`, clean(2 * BO),
+          { unit: "cm", fig: paraFig({ diag: true }), hint: "O est le milieu de [BD].", why: `BD = 2 × OB = 2 × ${fmt(BO)} = ${fmt(2 * BO)} cm.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Angles du parallélogramme", f: (R, d) => {
+        const a = R.int(50, 130), opp = R.bool();
+        if (a === 90) return num("ABCD est un rectangle. Combien mesure l'angle en B ?", 90, { unit: "°", hint: "Un rectangle a quatre angles droits.", why: "90°." });
+        return num(`ABCD est un parallélogramme avec ${hat("D", "A", "B")} = ${a}°. Combien mesure ${opp ? hat("B", "C", "D") : hat("A", "B", "C")} ?`, opp ? a : 180 - a,
+          { unit: "°", hint: opp ? "Les angles opposés d'un parallélogramme sont égaux." : "Deux angles consécutifs d'un parallélogramme sont supplémentaires.", why: opp ? `${hat("B", "C", "D")} est opposé à ${hat("D", "A", "B")} : ${a}°.` : `${hat("A", "B", "C")} = 180° − ${a}° = ${180 - a}°.` });
+      } },
+      { lv: [0, 3], skill: "Parallélogrammes particuliers", f: (R) => {
+        const cas = [
+          ["Un parallélogramme qui a un angle droit est…", "un rectangle", ["un losange", "un trapèze", "un triangle"]],
+          ["Un parallélogramme qui a deux côtés consécutifs de même longueur est…", "un losange", ["un rectangle", "un trapèze", "un carré, toujours"]],
+          ["Un parallélogramme dont les diagonales sont perpendiculaires est…", "un losange", ["un rectangle", "un trapèze", "un parallélogramme quelconque"]],
+          ["Un parallélogramme dont les diagonales ont la même longueur est…", "un rectangle", ["un losange", "un trapèze", "un parallélogramme quelconque"]],
+          ["Un quadrilatère qui est à la fois un rectangle et un losange est…", "un carré", ["un trapèze", "un parallélogramme quelconque", "impossible"]],
+        ];
+        const [t, a, w] = R.pick(cas);
+        return qcm(t, a, w, { hint: "Rectangle : angle droit ou diagonales de même longueur. Losange : côtés consécutifs égaux ou diagonales perpendiculaires.", why: `${t.replace("…", "")} ${a}.` });
+      } },
+      { lv: [1, 3], skill: "Nature par les diagonales", f: (R) => {
+        const cas = [
+          ["Les diagonales d'un quadrilatère se coupent en leur milieu. C'est…", "un parallélogramme", ["un trapèze", "forcément un carré", "un triangle"]],
+          ["Les diagonales d'un quadrilatère se coupent en leur milieu et sont perpendiculaires. C'est…", "un losange", ["un rectangle", "un trapèze", "un parallélogramme quelconque"]],
+          ["Les diagonales d'un quadrilatère se coupent en leur milieu et ont la même longueur. C'est…", "un rectangle", ["un losange", "un trapèze", "un parallélogramme quelconque"]],
+          ["Les diagonales d'un quadrilatère se coupent en leur milieu, ont la même longueur et sont perpendiculaires. C'est…", "un carré", ["un losange seulement", "un rectangle seulement", "un trapèze"]],
+        ];
+        const [t, a, w] = R.pick(cas);
+        return qcm(t, a, w, { hint: "Milieu commun → parallélogramme ; + même longueur → rectangle ; + perpendiculaires → losange.", why: `${t.replace(" C'est…", "")} : c'est ${a}.` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Aire d'un parallélogramme", f: (R) => {
+        const b = R.int(4, 15), h = R.int(2, 9);
+        return num("Quelle est l'aire du parallélogramme ABCD ?", b * h,
+          { unit: "cm²", fig: paraFig({ sides: [b + " cm"], hgt: h + " cm" }), hint: "Aire = base × hauteur (et non base × côté oblique).", why: `${b} × ${h} = ${b * h} cm².` });
+      } },
+      { lv: [2, 4], skill: "Conversions d'aires", f: (R) => {
+        const cas = [
+          () => { const x = R.dec(0.5, 9, 1); return [`Convertis ${fmt(x)} m² en dm².`, clean(x * 100), "dm²", `1 m² = 100 dm², donc ${fmt(x)} × 100 = ${fmt(x * 100)} dm².`]; },
+          () => { const x = R.int(2, 90) * 100; return [`Convertis ${fmt(x)} cm² en dm².`, x / 100, "dm²", `1 dm² = 100 cm², donc ${fmt(x)} ÷ 100 = ${fmt(x / 100)} dm².`]; },
+          () => { const x = R.dec(0.2, 5, 1); return [`Convertis ${fmt(x)} m² en cm².`, clean(x * 10000), "cm²", `1 m² = 10 000 cm², donc ${fmt(x)} × 10 000 = ${fmt(x * 10000)} cm².`]; },
+          () => { const x = R.int(2, 30); return [`Convertis ${x} ha en m² (1 ha = 1 hm²).`, x * 10000, "m²", `1 ha = 10 000 m², donc ${x} × 10 000 = ${fmt(x * 10000)} m².`]; },
+        ];
+        const [t, v, un, why] = R.pick(cas)();
+        return num(t, v, { unit: un, hint: "Pour les aires, on passe d'une unité à la suivante en multipliant ou divisant par 100.", why });
+      } },
+      { lv: [2, 4], skill: "Périmètre du losange", f: (R) => {
+        const c = R.dec(2, 9, 1), sq = R.bool();
+        return num(`Un ${sq ? "carré" : "losange"} a un côté de ${fmt(c)} cm. Quel est son périmètre ?`, clean(4 * c),
+          { unit: "cm", hint: `Un ${sq ? "carré" : "losange"} a quatre côtés de même longueur.`, why: `4 × ${fmt(c)} = ${fmt(4 * c)} cm.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const cas = [
+          ["« Un carré est un losange »", true, "Un carré a quatre côtés égaux : c'est un losange particulier (avec un angle droit).", "Un carré a-t-il quatre côtés égaux ?"],
+          ["« Un losange est un carré »", false, "Un losange n'a pas forcément d'angle droit.", "Un losange a-t-il toujours des angles droits ?"],
+          ["« Les diagonales d'un rectangle sont perpendiculaires »", false, "Elles ont la même longueur, mais ne sont perpendiculaires que si le rectangle est un carré.", "Dessine un rectangle très allongé."],
+          ["« Un rectangle est un parallélogramme »", true, "Ses côtés opposés sont parallèles : c'est un parallélogramme particulier.", "Ses côtés opposés sont-ils parallèles ?"],
+          ["« L'aire d'un parallélogramme est le produit de deux côtés consécutifs »", false, "C'est base × hauteur ; le côté oblique est plus long que la hauteur.", "Compare le côté oblique et la hauteur."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf4(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, why, hint, "Vrai seulement pour les carrés");
+      } },
+      { lv: [3, 5], skill: "Losange et diagonales", f: (R) => {
+        const D = 2 * R.int(2, 8), d2 = 2 * R.int(2, 8);
+        return num(`Un losange a des diagonales de ${D} cm et ${d2} cm. On le découpe selon ses diagonales en 4 triangles rectangles. Quelle est l'aire de chaque triangle ?`, (D / 2) * (d2 / 2) / 2,
+          { unit: "cm²", hint: "Les diagonales se coupent en leur milieu, perpendiculairement : les côtés de l'angle droit mesurent la moitié des diagonales.", why: `Chaque triangle a des côtés de l'angle droit ${D / 2} cm et ${d2 / 2} cm : ${D / 2} × ${d2 / 2} ÷ 2 = ${fmt(D * d2 / 8)} cm². (Le losange a donc une aire de ${fmt(D * d2 / 2)} cm².)` });
+      } },
+      { lv: [3, 5], skill: "Retrouver une hauteur", f: (R) => {
+        const b = R.int(4, 12), h = R.int(3, 9);
+        return num(`Un parallélogramme a une aire de ${b * h} cm² et une base de ${b} cm. Quelle est la hauteur relative à cette base ?`, h,
+          { unit: "cm", hint: "Aire = base × hauteur.", why: `${b * h} ÷ ${b} = ${h} cm.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Figure composée", f: (R) => {
+        const b = R.int(6, 12), h = R.int(3, 7), t = R.int(2, 6);
+        return num(`Une figure est formée d'un parallélogramme (base ${b} cm, hauteur ${h} cm) et d'un triangle posé sur son côté supérieur (base ${b} cm, hauteur ${t} cm). Quelle est l'aire totale ?`, b * h + b * t / 2,
+          { unit: "cm²", hint: "Calcule chaque aire séparément, puis additionne.", why: `Parallélogramme : ${b} × ${h} = ${b * h} cm². Triangle : ${b} × ${t} ÷ 2 = ${fmt(b * t / 2)} cm². Total : ${fmt(b * h + b * t / 2)} cm².` });
+      } },
+      { lv: [4, 5], skill: "Terrain en hectares", f: (R) => {
+        const b = R.int(2, 9) * 50, h = R.int(2, 8) * 50, A = b * h;
+        return num(`Un champ a la forme d'un parallélogramme de base ${b} m et de hauteur ${h} m. Quelle est son aire en hectares ? (1 ha = 10 000 m²)`, A / 10000,
+          { unit: "ha", hint: "Calcule l'aire en m², puis convertis.", why: `${b} × ${h} = ${fmt(A)} m² = ${fmt(A / 10000)} ha.` });
+      } },
+      { lv: [5, 5], skill: "Défi : périmètre et côtés", f: (R) => {
+        const a = R.int(4, 12), b = R.int(2, a - 1), P = 2 * (a + b);
+        return num(`Un parallélogramme a un périmètre de ${P} cm. Un de ses côtés mesure ${a} cm. Combien mesure un côté consécutif ?`, b,
+          { unit: "cm", hint: "Le périmètre vaut 2 × (côté + côté consécutif).", why: `${P} ÷ 2 = ${a + b} ; ${a + b} − ${a} = ${b} cm.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · SYMÉTRIES
+  // =================================================================
+  const repere = (pts, m = 5) => gridFig(-m, m, -m, m, 26, (X, Y) => pts.map(p => SV.dot(X(p[0]), Y(p[1])) + SV.text(X(p[0]) + 10, Y(p[1]) - 7, p[2], "tx strong", "start")).join(""), { labels: "all" });
+
+  chapter("5e", "Symétries", polish({
+    lesson: [
+      "Symétrie axiale : le symétrique d'un point A par rapport à une droite (d) est le point A' tel que (d) soit la médiatrice de [AA'].",
+      "Symétrie centrale (demi-tour) : le symétrique d'un point A par rapport à un point O est le point A' tel que O soit le milieu de [AA']. Une figure et son image se superposent par un demi-tour autour de O.",
+      "Les symétries conservent les longueurs, les angles, les aires et l'alignement. Par une symétrie centrale, une droite a pour image une droite qui lui est parallèle.",
+      "Un point O est centre de symétrie d'une figure si la figure est sa propre image par la symétrie de centre O. Le centre d'un parallélogramme (point d'intersection des diagonales) est son centre de symétrie.",
+      "Dans un repère, le symétrique du point (x ; y) par rapport à l'origine est le point (−x ; −y).",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Définition", f: (R) => qcm("A' est le symétrique de A par rapport au point O. Que peut-on dire ?", "O est le milieu de [AA']", ["A est le milieu de [OA']", "OA = 2 × OA'", "(AA') est perpendiculaire à une droite passant par O"],
+        { hint: "Pense au demi-tour autour de O.", why: "Par la symétrie de centre O, O est le milieu de [AA']." }) },
+      { lv: [0, 2], skill: "Lettres et centre de symétrie", f: (R) => {
+        const oui = R.pick(["H", "N", "S", "Z", "X", "O", "I"]), non = R.sample(["A", "E", "T", "U", "V", "K", "L", "F"], 3);
+        return qcm("Laquelle de ces lettres (en majuscule d'imprimerie) possède un centre de symétrie ?", oui, non,
+          { hint: "Fais tourner la lettre d'un demi-tour : retombe-t-elle sur elle-même ?", why: `${oui} retombe sur elle-même après un demi-tour autour de son centre.` });
+      } },
+      { lv: [0, 2], skill: "Distance au centre", f: (R, d) => {
+        const x = R.dec(1.5, 7.5, 1), k = R.bool();
+        if (k) return num(`A' est le symétrique de A par rapport à O, et OA = ${fmt(x)} cm. Combien mesure AA' ?`, clean(2 * x), { unit: "cm", hint: "O est le milieu de [AA'].", why: `AA' = 2 × OA = ${fmt(2 * x)} cm.` });
+        return num(`A' est le symétrique de A par rapport à O, et AA' = ${fmt(2 * x)} cm. Combien mesure OA' ?`, x, { unit: "cm", hint: "O est le milieu de [AA'].", why: `OA' = AA' ÷ 2 = ${fmt(x)} cm.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Conservation", f: (R) => {
+        const L = R.dec(2, 9, 1), a = R.int(20, 150), k = R.int(0, 2);
+        if (k === 0) return num(`Par une symétrie centrale, le segment [AB] a pour image [A'B']. AB = ${fmt(L)} cm. Combien mesure A'B' ?`, L, { unit: "cm", hint: "Une symétrie conserve les longueurs.", why: `A'B' = AB = ${fmt(L)} cm.` });
+        if (k === 1) return num(`Par une symétrie axiale, l'angle ${hat("A", "B", "C")} = ${a}° a pour image ${hat("A'", "B'", "C'")}. Combien mesure ${hat("A'", "B'", "C'")} ?`, a, { unit: "°", hint: "Une symétrie conserve les angles.", why: `${a}° : les angles sont conservés.` });
+        const A = R.int(5, 40);
+        return num(`Une figure a une aire de ${A} cm². Quelle est l'aire de son image par une symétrie centrale ?`, A, { unit: "cm²", hint: "Une symétrie conserve les aires.", why: `${A} cm² : l'aire est conservée.` });
+      } },
+      { lv: [1, 3], skill: "Symétrique par rapport à l'origine", f: (R) => {
+        let x, y; do { x = R.int(-4, 4); y = R.int(-4, 4); } while (!x || !y || Math.abs(x) === Math.abs(y));
+        return qcm(`Dans un repère d'origine O, A a pour coordonnées ${coord(x, y)}. Quelles sont les coordonnées de son symétrique par rapport à O ?`, coord(-x, -y), [coord(-x, y), coord(x, -y), coord(y, x), coord(-y, -x)],
+          { fig: repere([[x, y, "A"]]), hint: "O doit être le milieu du segment : on prend l'opposé de chaque coordonnée.", why: `Le symétrique de ${coord(x, y)} par rapport à l'origine est ${coord(-x, -y)}.` });
+      } },
+      { lv: [1, 3], skill: "Image d'une droite", f: (R) => qcm("Par une symétrie centrale, quelle est l'image d'une droite (d) qui ne passe pas par le centre ?", "Une droite parallèle à (d)", ["Une droite perpendiculaire à (d)", "Un cercle", "La droite (d) elle-même"],
+        { hint: "Pense au demi-tour : la direction de la droite change-t-elle ?", why: "Par une symétrie centrale, l'image d'une droite est une droite parallèle (elle est confondue avec (d) seulement si (d) passe par le centre)." }) },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Symétrique sur quadrillage", f: (R, d) => {
+        let a, b, x, y; do { a = R.int(-2, 2); b = R.int(-2, 2); x = R.int(-4, 4); y = R.int(-4, 4); } while ((x === a && y === b) || Math.abs(2 * a - x) > 5 || Math.abs(2 * b - y) > 5 || (x === 0 && y === 0));
+        return qcm(`Quelles sont les coordonnées du symétrique du point A par rapport au point C ?`, coord(2 * a - x, 2 * b - y), [coord(-x, -y), coord(a - x, b - y), coord(2 * a + x, 2 * b + y), coord(x + a, y + b)],
+          { fig: repere([[x, y, "A"], [a, b, "C"]]), hint: "C doit être le milieu de [AA'] : compte le déplacement de A vers C, puis refais-le une fois de plus.", why: `De A${coord(x, y)} à C${coord(a, b)}, on se déplace de ${fmt(a - x)} horizontalement et ${fmt(b - y)} verticalement. On recommence : A'${coord(2 * a - x, 2 * b - y)}.` });
+      } },
+      { lv: [2, 4], skill: "Symétrie axiale dans un repère", f: (R) => {
+        let x, y; do { x = R.int(-4, 4); y = R.int(-4, 4); } while (!x || !y || Math.abs(x) === Math.abs(y));
+        const ax = R.bool();
+        return qcm(`Quelles sont les coordonnées du symétrique de A${coord(x, y)} par rapport à l'axe ${ax ? "des abscisses" : "des ordonnées"} ?`, ax ? coord(x, -y) : coord(-x, y), [ax ? coord(-x, y) : coord(x, -y), coord(-x, -y), coord(y, x)],
+          { fig: repere([[x, y, "A"]]), hint: ax ? "L'axe des abscisses est horizontal : l'abscisse ne change pas." : "L'axe des ordonnées est vertical : l'ordonnée ne change pas.", why: ax ? `On garde l'abscisse ${fmt(x)} et on prend l'opposé de l'ordonnée : ${coord(x, -y)}.` : `On garde l'ordonnée ${fmt(y)} et on prend l'opposé de l'abscisse : ${coord(-x, y)}.` });
+      } },
+      { lv: [2, 5], skill: "Axes et centres des figures", f: (R) => {
+        const F = R.pick([["un carré", 4, true], ["un rectangle (non carré)", 2, true], ["un losange (non carré)", 2, true], ["un triangle équilatéral", 3, false], ["un parallélogramme quelconque", 0, true], ["un triangle isocèle (non équilatéral)", 1, false]]);
+        if (R.bool()) return num(`Combien ${F[0]} a-t-il d'axes de symétrie ?`, F[1], { hint: "Imagine les plis qui superposent les deux moitiés.", why: `${F[0].charAt(0).toUpperCase() + F[0].slice(1)} a ${F[1]} axe${F[1] > 1 ? "s" : ""} de symétrie.` });
+        return qcm(`${F[0].charAt(0).toUpperCase() + F[0].slice(1)} a-t-il un centre de symétrie ?`, F[2] ? "Oui" : "Non", F[2] ? ["Non", "Seulement s'il a un angle droit", "On ne peut pas savoir"] : ["Oui", "Seulement s'il a un angle droit", "On ne peut pas savoir"],
+          { hint: "Un demi-tour autour d'un point le fait-il retomber sur lui-même ?", why: F[2] ? "Oui : c'est un parallélogramme, son centre (intersection des diagonales) est centre de symétrie." : "Non : après un demi-tour, le triangle « pointe » dans l'autre sens." });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const cas = [
+          ["« Le symétrique d'un segment par une symétrie centrale est un segment de même longueur »", true, "Les symétries conservent les longueurs.", "Que conserve une symétrie ?"],
+          ["« Par une symétrie axiale, une droite a toujours pour image une droite parallèle »", false, "C'est vrai pour la symétrie centrale. Par une symétrie axiale, une droite oblique a pour image une droite qui n'est pas parallèle.", "Teste avec une droite oblique et un axe vertical."],
+          ["« Un triangle équilatéral a un centre de symétrie »", false, "Un demi-tour le fait « pointer » vers le bas : il ne retombe pas sur lui-même.", "Fais tourner le triangle d'un demi-tour."],
+          ["« Le centre d'un parallélogramme est un centre de symétrie »", true, "Les diagonales se coupent en leur milieu O : A et C sont symétriques par rapport à O, ainsi que B et D.", "Pense aux diagonales."],
+          ["« Si O est le milieu de [AB], alors B est le symétrique de A par rapport à O »", true, "C'est exactement la définition de la symétrie centrale.", "Relis la définition."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf4(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, why, hint, "Vrai seulement pour la symétrie axiale");
+      } },
+      { lv: [3, 5], skill: "Périmètre de l'image", f: (R) => {
+        const a = R.int(3, 9), b = R.int(3, 9), c = R.int(Math.abs(a - b) + 1, a + b - 1);
+        return num(`Un triangle a des côtés de ${a} cm, ${b} cm et ${c} cm. Quel est le périmètre de son image par la symétrie de centre O ?`, a + b + c,
+          { unit: "cm", hint: "Les longueurs sont conservées.", why: `Les côtés de l'image mesurent aussi ${a}, ${b} et ${c} cm : périmètre ${a + b + c} cm.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Deux symétries", f: (R) => {
+        let x, y; do { x = R.int(-4, 4); y = R.int(-4, 4); } while (!x || !y || Math.abs(x) === Math.abs(y));
+        return qcm(`On prend le symétrique de A${coord(x, y)} par rapport à l'axe des abscisses, puis le symétrique du point obtenu par rapport à l'axe des ordonnées. Quel point obtient-on ?`, coord(-x, -y), [coord(x, y), coord(x, -y), coord(-x, y), coord(y, x)],
+          { hint: "Fais les deux étapes l'une après l'autre.", why: `Axe des abscisses : ${coord(x, -y)} ; puis axe des ordonnées : ${coord(-x, -y)}. On obtient le symétrique de A par rapport à l'origine !` });
+      } },
+      { lv: [4, 5], skill: "Retrouver le centre", f: (R) => {
+        let x, y, a, b; do { x = R.int(-4, 4); y = R.int(-4, 4); a = R.int(-4, 4); b = R.int(-4, 4); } while ((x + a) % 2 || (y + b) % 2 || (x === a && y === b));
+        return qcm(`A${coord(x, y)} et A'${coord(a, b)} sont symétriques par rapport à un point O. Quelles sont les coordonnées de O ?`, coord((x + a) / 2, (y + b) / 2), [coord(0, 0), coord(a - x, b - y), coord(x + a, y + b), coord((a - x) / 2, (b - y) / 2)],
+          { fig: repere([[x, y, "A"], [a, b, "A'"]]), hint: "O est le milieu de [AA'].", why: `O est le milieu de [AA'] : ${coord((x + a) / 2, (y + b) / 2)}.` });
+      } },
+      { lv: [5, 5], skill: "Défi : parallélogramme", f: (R) => {
+        let ax, ay, bx, by, ox, oy; do { ax = R.int(-4, 0); ay = R.int(-4, 0); bx = R.int(0, 4); by = R.int(-4, 0); ox = R.int(-1, 2); oy = R.int(0, 2); } while (ax === bx || Math.abs(2 * ox - ax) > 5 || Math.abs(2 * oy - ay) > 5 || Math.abs(2 * ox - bx) > 5 || Math.abs(2 * oy - by) > 5);
+        const C = [2 * ox - ax, 2 * oy - ay];
+        return qcm(`ABCD est un parallélogramme de centre O${coord(ox, oy)}, avec A${coord(ax, ay)} et B${coord(bx, by)}. Quelles sont les coordonnées de C ?`, coord(...C), [coord(-ax, -ay), coord(2 * ox - bx, 2 * oy - by), coord(ox - ax, oy - ay), coord(C[0] + 1, C[1])],
+          { hint: "Le centre O est le milieu de la diagonale [AC] : C est le symétrique de A par rapport à O.", why: `C est le symétrique de A par rapport à O : C${coord(...C)}.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · SOLIDES
+  // =================================================================
+  chapter("5e", "Solides", polish({
+    lesson: [
+      "Un pavé droit a 6 faces rectangulaires, 12 arêtes et 8 sommets. Un cube est un pavé dont les 6 faces sont des carrés.",
+      "Un prisme droit a deux bases superposables (des polygones) reliées par des faces latérales rectangulaires. Un cylindre de révolution a deux bases qui sont des disques ; son patron est formé de deux disques et d'un rectangle dont la longueur est le périmètre d'une base.",
+      "Volume du pavé = longueur × largeur × hauteur ; volume du cube = c × c × c = c³ ; volume du prisme droit et du cylindre = aire de la base × hauteur.",
+      "Aire du disque de rayon r = π × r × r (π ≈ 3,14).",
+      "1 dm³ = 1 L ; 1 cm³ = 1 mL ; 1 m³ = 1 000 dm³ = 1 000 L. Pour les volumes, on passe d'une unité à la suivante en multipliant ou divisant par 1 000.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Faces, arêtes, sommets", f: (R) => {
+        const k = R.pick([["faces", 6], ["arêtes", 12], ["sommets", 8]]), sol = R.pick(["un pavé droit", "un cube"]);
+        return qcm(`Combien ${sol} a-t-il ${k[0] === "arêtes" ? "d'" : "de "}${k[0]} ?`, k[1], [6, 8, 12, 4].filter(x => x !== k[1]),
+          { hint: "Imagine une boîte à chaussures.", why: `${sol.charAt(0).toUpperCase() + sol.slice(1)} a 6 faces, 12 arêtes et 8 sommets.` });
+      } },
+      { lv: [0, 2], skill: "Volume du cube", f: (R, d) => {
+        const c = R.int(2, 10), v = c ** 3;
+        const o = { hint: "Volume du cube = côté × côté × côté.", why: `${c} × ${c} × ${c} = ${v} cm³.` };
+        if (d >= 1) return num(`Quel est le volume d'un cube d'arête ${c} cm ?`, v, Object.assign(o, { unit: "cm³" }));
+        return qcm(`Quel est le volume d'un cube d'arête ${c} cm ?`, u(v, "cm³"), [u(3 * c, "cm³"), u(c * c, "cm³"), u(6 * c * c, "cm³")], o);
+      } },
+      { lv: [0, 2], skill: "Volume du pavé", f: (R) => {
+        const L = R.int(3, 12), l = R.int(2, 8), h = R.int(2, 9);
+        return num(`Quel est le volume d'un pavé droit de longueur ${L} cm, de largeur ${l} cm et de hauteur ${h} cm ?`, L * l * h,
+          { unit: "cm³", hint: "Volume = longueur × largeur × hauteur.", why: `${L} × ${l} × ${h} = ${L * l * h} cm³.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Volumes et contenances", f: (R) => {
+        const cas = [
+          () => { const x = R.dec(0.5, 9, 1); return [`Convertis ${fmt(x)} dm³ en litres.`, x, "L", `1 dm³ = 1 L, donc ${fmt(x)} dm³ = ${fmt(x)} L.`]; },
+          () => { const x = R.int(2, 9) * 250; return [`Convertis ${fmt(x)} cm³ en litres.`, x / 1000, "L", `1 L = 1 000 cm³, donc ${fmt(x)} ÷ 1 000 = ${fmt(x / 1000)} L.`]; },
+          () => { const x = R.dec(0.5, 5, 1); return [`Convertis ${fmt(x)} m³ en litres.`, clean(x * 1000), "L", `1 m³ = 1 000 L, donc ${fmt(x)} × 1 000 = ${fmt(x * 1000)} L.`]; },
+          () => { const x = R.int(5, 750); return [`Convertis ${x} cm³ en mL.`, x, "mL", `1 cm³ = 1 mL.`]; },
+          () => { const x = R.dec(1.2, 9.5, 1); return [`Convertis ${fmt(x)} L en cL.`, clean(x * 100), "cL", `1 L = 100 cL, donc ${fmt(x)} × 100 = ${fmt(x * 100)} cL.`]; },
+        ];
+        const [t, v, un, why] = R.pick(cas)();
+        return num(t, v, { unit: un, hint: "1 dm³ = 1 L ; 1 cm³ = 1 mL ; 1 m³ = 1 000 L.", why });
+      } },
+      { lv: [1, 3], skill: "Prisme droit", f: (R, d) => {
+        const k = d >= 2 ? R.int(0, 1) : 0;
+        if (k === 0) { const n = R.pick([3, 4, 5, 6]), what = R.pick(["faces", "sommets", "arêtes"]), v = { faces: n + 2, sommets: 2 * n, arêtes: 3 * n }[what], nom = { 3: "triangulaire", 4: "à base quadrilatère", 5: "à base pentagonale", 6: "à base hexagonale" }[n];
+          return num(`Combien un prisme droit ${nom} a-t-il ${what === "arêtes" ? "d'" : "de "}${what} ?`, v, { hint: `Chaque base a ${n} côtés.`, why: `Deux bases à ${n} sommets : ${2 * n} sommets ; ${n} faces latérales + 2 bases = ${n + 2} faces ; ${n} arêtes par base et ${n} arêtes latérales : ${3 * n} arêtes. Réponse : ${v}.` }); }
+        const b = R.int(3, 10), hb = R.int(2, 8), H = R.int(3, 12), B = b * hb / 2;
+        return num(`Un prisme droit a pour base un triangle de base ${b} cm et de hauteur ${hb} cm. La hauteur du prisme est ${H} cm. Quel est son volume ?`, B * H,
+          { unit: "cm³", hint: "Volume du prisme = aire de la base × hauteur du prisme.", why: `Aire de la base : ${b} × ${hb} ÷ 2 = ${fmt(B)} cm². Volume : ${fmt(B)} × ${H} = ${fmt(B * H)} cm³.` });
+      } },
+      { lv: [0, 3], skill: "Aire du disque", f: (R) => {
+        const r = R.int(1, 10), A = clean(PI * r * r);
+        return num(`Quelle est l'aire d'un disque de rayon ${r} cm ? (prends ${piTxt})`, A,
+          { unit: "cm²", tol: 0.011, hint: "Aire = π × r × r.", why: `3,14 × ${r} × ${r} = ${fmt(A)} cm².` });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Volume du cylindre", f: (R) => {
+        const r = R.int(1, 6), h = R.int(2, 12), V = clean(PI * r * r * h);
+        return num(`Quel est le volume d'un cylindre de rayon ${r} cm et de hauteur ${h} cm ? (prends ${piTxt})`, V,
+          { unit: "cm³", tol: 0.011, hint: "Volume = aire de la base × hauteur, la base étant un disque.", why: `Base : 3,14 × ${r} × ${r} = ${fmt(PI * r * r)} cm². Volume : ${fmt(PI * r * r)} × ${h} = ${fmt(V)} cm³.` });
+      } },
+      { lv: [2, 5], skill: "Aquarium", f: (R) => {
+        const L = R.pick([40, 50, 60, 80]), l = R.pick([20, 25, 30]), h = R.pick([20, 30, 40]), V = L * l * h / 1000;
+        return num(`Un aquarium a la forme d'un pavé droit de ${L} cm × ${l} cm × ${h} cm. Combien de litres d'eau peut-il contenir ?`, V,
+          { unit: "L", hint: "Calcule le volume en cm³, puis convertis (1 L = 1 000 cm³).", why: `${L} × ${l} × ${h} = ${fmt(L * l * h)} cm³ = ${fmt(V)} L.` });
+      } },
+      { lv: [2, 4], skill: "Patron du cylindre", f: (R) => {
+        const r = R.int(1, 8), P = clean(2 * PI * r);
+        return num(`Dans le patron d'un cylindre de rayon ${r} cm, quelle est la longueur du rectangle ? (prends ${piTxt})`, P,
+          { unit: "cm", tol: 0.011, hint: "Le rectangle s'enroule autour du disque de base.", why: `Sa longueur est le périmètre du disque : 2 × 3,14 × ${r} = ${fmt(P)} cm.` });
+      } },
+      { lv: [2, 4], skill: "Empilement de cubes", f: (R) => {
+        const a = R.int(2, 5), b = R.int(2, 4), c = R.int(2, 4);
+        return num(`On empile des petits cubes pour former un pavé de ${a} cubes de long, ${b} cubes de large et ${c} cubes de haut. Combien de petits cubes utilise-t-on ?`, a * b * c,
+          { unit: "cubes", hint: "Compte les cubes d'un étage, puis multiplie par le nombre d'étages.", why: `Un étage : ${a} × ${b} = ${a * b} cubes ; ${c} étages : ${a * b} × ${c} = ${a * b * c} cubes.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const cas = [
+          ["« Si on double l'arête d'un cube, son volume double »", false, "Le volume est multiplié par 2 × 2 × 2 = 8.", "Teste avec une arête de 1 cm, puis de 2 cm."],
+          ["« 1 L = 1 dm³ »", true, "C'est l'égalité de base entre contenance et volume.", "Combien de litres tient un cube de 10 cm d'arête ?"],
+          ["« 1 m³ = 100 dm³ »", false, "Pour les volumes, on multiplie par 1 000 : 1 m³ = 1 000 dm³.", "Combien de cubes de 1 dm d'arête tiennent dans un cube de 1 m d'arête ?"],
+          ["« Un cube est un prisme droit »", true, "Ses deux bases carrées sont reliées par des faces rectangulaires (carrées) : c'est un prisme droit particulier.", "Qu'est-ce qu'un prisme droit ?"],
+          ["« Les faces latérales d'un prisme droit sont des triangles »", false, "Les faces latérales d'un prisme droit sont des rectangles ; seules les bases peuvent être des triangles.", "Revois la définition du prisme droit."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf4(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, why, hint, "Vrai seulement pour les cubes");
+      } },
+      { lv: [3, 5], skill: "Hauteur d'eau", f: (R) => {
+        const L = R.pick([40, 50, 60]), l = R.pick([20, 25, 30]), h = R.int(8, 25), Vl = clean(L * l * h / 1000);
+        return num(`On verse ${Vl} L d'eau dans un aquarium dont la base mesure ${L} cm × ${l} cm. Quelle hauteur l'eau atteint-elle ?`, h,
+          { unit: "cm", hint: "Convertis le volume en cm³, puis divise par l'aire de la base.", why: `${Vl} L = ${fmt(Vl * 1000)} cm³ ; base : ${L} × ${l} = ${L * l} cm² ; hauteur : ${fmt(Vl * 1000)} ÷ ${L * l} = ${fmt(h)} cm.` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Ranger des cubes", f: (R) => {
+        const c = R.pick([2, 3, 5]), a = c * R.int(2, 5), b = c * R.int(2, 4), h = c * R.int(1, 4);
+        return num(`Combien de cubes de ${c} cm d'arête peut-on ranger dans une boîte de ${a} cm × ${b} cm × ${h} cm ?`, (a / c) * (b / c) * (h / c),
+          { unit: "cubes", hint: "Combien de cubes tiennent dans chaque direction ?", why: `${a / c} × ${b / c} × ${h / c} = ${(a / c) * (b / c) * (h / c)} cubes.` });
+      } },
+      { lv: [4, 5], skill: "Comparer deux récipients", f: (R) => {
+        const c = R.int(8, 12), r = R.int(4, 6), h = R.int(8, 14), Vc = c ** 3, Vy = PI * r * r * h, best = Vc > Vy ? "Le cube" : "Le cylindre";
+        return qcm(`Un récipient cubique a ${c} cm d'arête ; un récipient cylindrique a ${r} cm de rayon et ${h} cm de hauteur. Lequel contient le plus ? (${piTxt})`, best, [best === "Le cube" ? "Le cylindre" : "Le cube", "Ils contiennent autant", "On ne peut pas savoir"],
+          { hint: "Calcule les deux volumes.", why: `Cube : ${c}³ = ${Vc} cm³. Cylindre : 3,14 × ${r} × ${r} × ${h} ≈ ${fmt(Vy, 1)} cm³. ${best} contient le plus.` });
+      } },
+      { lv: [5, 5], skill: "Défi : piscine", f: (R) => {
+        const L = R.pick([8, 10, 12]), l = R.pick([4, 5, 6]), p = R.pick([1.5, 2]), V = L * l * p, deb = R.pick([10, 12, 15, 20]), t = V / deb;
+        return num(`Une piscine (pavé droit) mesure ${L} m × ${l} m et a une profondeur de ${fmt(p)} m. On la remplit avec un débit de ${deb} m³ par heure. Combien d'heures faut-il pour la remplir ?`, t,
+          { unit: "h", tol: 0.051, shown: (Number.isInteger(t) ? fmt(t) : fmt(t, 1)) + " h", hint: "Calcule le volume en m³, puis divise par le débit.", why: `Volume : ${L} × ${l} × ${fmt(p)} = ${fmt(V)} m³. Durée : ${fmt(V)} ÷ ${deb} = ${fmt(t, 1)} h.` });
+      } },
+    ],
+  }));
+
+  // =================================================================
+  // 5e · PÉRIMÈTRES ET AIRES
+  // =================================================================
+  chapter("5e", "Périmètres et aires", polish({
+    lesson: [
+      "Le périmètre d'une figure est la longueur de son contour. Périmètre du rectangle = 2 × (L + ℓ) ; du carré = 4 × c ; du cercle = 2 × π × r = π × D (π ≈ 3,14).",
+      "Aire du rectangle = L × ℓ ; du carré = c × c ; du triangle = " + frac("base × hauteur", 2) + " ; du parallélogramme = base × hauteur ; du disque = π × r × r.",
+      "Pour une figure complexe, on la découpe en figures simples (ou on retire une partie) et on additionne (ou soustrait) les aires.",
+      "Unités d'aire : 1 m² = 100 dm² = 10 000 cm² ; 1 cm² = 100 mm². Avant de calculer, on exprime toutes les longueurs dans la même unité.",
+    ],
+    templates: [
+      // ---------- Camp de base ----------
+      { lv: [0, 1], skill: "Formules", f: (R) => {
+        const cas = [
+          ["Quelle formule donne le périmètre d'un cercle de rayon r ?", "2 × π × r", ["π × r × r", "2 × r", "π + r"]],
+          ["Quelle formule donne l'aire d'un disque de rayon r ?", "π × r × r", ["2 × π × r", "2 × r × r", "π × 2 × r"]],
+          ["Quelle formule donne l'aire d'un triangle ?", frac("base × hauteur", 2), ["base × hauteur", "base + hauteur", "2 × base × hauteur"]],
+          ["Quelle formule donne l'aire d'un parallélogramme ?", "base × hauteur", [frac("base × hauteur", 2), "2 × (base + hauteur)", "côté × côté"]],
+        ];
+        const [t, a, w] = R.pick(cas);
+        return qcm(t, a, w, { hint: "Périmètre : une longueur (pas de produit de deux longueurs). Aire : produit de deux longueurs.", why: `${t.replace("Quelle formule donne ", "").replace(" ?", "")} : ${a}.` });
+      } },
+      { lv: [0, 2], skill: "Rectangle", f: (R, d) => {
+        const L = R.int(4, 15), l = R.int(2, L - 1), ar = R.bool();
+        const o = ar ? { unit: "cm²", hint: "Aire = longueur × largeur.", why: `${L} × ${l} = ${L * l} cm².` } : { unit: "cm", hint: "Périmètre = 2 × (longueur + largeur).", why: `2 × (${L} + ${l}) = ${2 * (L + l)} cm.` };
+        const t = `Un rectangle mesure ${L} cm sur ${l} cm. Quel est son ${ar ? "aire" : "périmètre"} ?`.replace("Quel est son aire", "Quelle est son aire");
+        if (d >= 1) return num(t, ar ? L * l : 2 * (L + l), o);
+        return qcm(t, ar ? u(L * l, "cm²") : u(2 * (L + l), "cm"), ar ? [u(2 * (L + l), "cm²"), u(L + l, "cm²"), u(L * l * 2, "cm²")] : [u(L + l, "cm"), u(L * l, "cm"), u(2 * L + l, "cm")], o);
+      } },
+      { lv: [0, 2], skill: "Carré", f: (R) => {
+        const c = R.int(2, 12), ar = R.bool();
+        return num(`Un carré a un côté de ${c} cm. ${ar ? "Quelle est son aire" : "Quel est son périmètre"} ?`, ar ? c * c : 4 * c,
+          { unit: ar ? "cm²" : "cm", hint: ar ? "Aire = côté × côté." : "Périmètre = 4 × côté.", why: ar ? `${c} × ${c} = ${c * c} cm².` : `4 × ${c} = ${4 * c} cm.` });
+      } },
+      // ---------- Temple des nombres ----------
+      { lv: [0, 3], skill: "Périmètre du cercle", f: (R) => {
+        const r = R.int(1, 12), diam = R.bool(), P = clean(2 * PI * r);
+        return num(`Quel est le périmètre d'un cercle de ${diam ? "diamètre " + 2 * r : "rayon " + r} cm ? (prends ${piTxt})`, P,
+          { unit: "cm", tol: 0.011, hint: diam ? "Périmètre = π × diamètre." : "Périmètre = 2 × π × rayon.", why: diam ? `3,14 × ${2 * r} = ${fmt(P)} cm.` : `2 × 3,14 × ${r} = ${fmt(P)} cm.` });
+      } },
+      { lv: [0, 3], skill: "Aire du disque", f: (R) => {
+        const r = R.int(1, 10), diam = R.bool(), A = clean(PI * r * r);
+        return num(`Quelle est l'aire d'un disque de ${diam ? "diamètre " + 2 * r : "rayon " + r} cm ? (prends ${piTxt})`, A,
+          { unit: "cm²", tol: 0.011, hint: diam ? "Calcule d'abord le rayon (la moitié du diamètre)." : "Aire = π × r × r.", why: `${diam ? `r = ${2 * r} ÷ 2 = ${r} cm. ` : ""}3,14 × ${r} × ${r} = ${fmt(A)} cm².` });
+      } },
+      { lv: [0, 3], skill: "Aire du triangle rectangle", f: (R) => {
+        const a = R.int(3, 12), b = R.int(3, 12);
+        return num(`Un triangle rectangle a des côtés de l'angle droit de ${a} cm et ${b} cm. Quelle est son aire ?`, a * b / 2,
+          { unit: "cm²", fig: polyFig((() => { const k = Math.min(220 / a, 160 / b); return [[60, 190], [60 + a * k, 190], [60, 190 - b * k]]; })(), { sides: [a + " cm", "", b + " cm"], rights: [0], w: 320, h: 220 }), hint: "C'est la moitié d'un rectangle.", why: `${a} × ${b} ÷ 2 = ${fmt(a * b / 2)} cm².` });
+      } },
+      { lv: [1, 3], skill: "Conversions de longueurs", f: (R) => {
+        const cas = [
+          () => { const x = R.dec(0.5, 9, 2); return [`Convertis ${fmt(x)} m en cm.`, clean(x * 100), "cm", `1 m = 100 cm : ${fmt(x)} × 100 = ${fmt(x * 100)} cm.`]; },
+          () => { const x = R.int(5, 950); return [`Convertis ${x} mm en cm.`, x / 10, "cm", `1 cm = 10 mm : ${x} ÷ 10 = ${fmt(x / 10)} cm.`]; },
+          () => { const x = R.dec(0.2, 9, 1); return [`Convertis ${fmt(x)} km en m.`, clean(x * 1000), "m", `1 km = 1 000 m : ${fmt(x)} × 1 000 = ${fmt(x * 1000)} m.`]; },
+        ];
+        const [t, v, un, why] = R.pick(cas)();
+        return num(t, v, { unit: un, hint: "Utilise un tableau de conversion des longueurs.", why });
+      } },
+      // ---------- Cité perdue ----------
+      { lv: [2, 4], skill: "Figure composée : rectangle et demi-disque", f: (R) => {
+        const r = R.int(1, 5), L = R.int(4, 12), l = 2 * r, A = clean(L * l + PI * r * r / 2);
+        return num(`Une figure est formée d'un rectangle de ${L} cm sur ${l} cm et d'un demi-disque collé sur un côté de ${l} cm. Quelle est son aire ? (prends ${piTxt})`, A,
+          { unit: "cm²", tol: 0.011, hint: "Aire du rectangle + la moitié de l'aire d'un disque de rayon " + r + " cm.", why: `Rectangle : ${L} × ${l} = ${L * l} cm². Demi-disque : 3,14 × ${r} × ${r} ÷ 2 = ${fmt(PI * r * r / 2)} cm². Total : ${fmt(A)} cm².` });
+      } },
+      { lv: [2, 4], skill: "Aire avec unités différentes", f: (R) => {
+        const L = R.dec(1.2, 4, 1), l = R.int(20, 90);
+        return num(`Un rectangle mesure ${fmt(L)} m de long et ${l} cm de large. Quelle est son aire en cm² ?`, clean(L * 100 * l),
+          { unit: "cm²", hint: "Exprime d'abord les deux longueurs dans la même unité.", why: `${fmt(L)} m = ${fmt(L * 100)} cm ; ${fmt(L * 100)} × ${l} = ${fmt(L * 100 * l)} cm².` });
+      } },
+      { lv: [2, 4], skill: "Aire du parallélogramme", f: (R) => {
+        const b = R.int(4, 14), h = R.int(2, 9);
+        return num("Quelle est l'aire de ce parallélogramme ?", b * h, { unit: "cm²", fig: paraFig({ sides: [b + " cm", "", "", ""], hgt: h + " cm" }), hint: "Aire = base × hauteur.", why: `${b} × ${h} = ${b * h} cm².` });
+      } },
+      { lv: [2, 4], skill: "Tour de piste", f: (R) => {
+        const r = R.pick([5, 10, 15, 20]), n = R.int(3, 10), P = 2 * PI * r;
+        return num(`Un manège circulaire a un rayon de ${r} m. Un cheval de bois fait ${n} tours. Quelle distance parcourt-il ? (prends ${piTxt})`, clean(n * P),
+          { unit: "m", tol: 0.011, hint: "Calcule le périmètre du cercle, puis multiplie par le nombre de tours.", why: `Un tour : 2 × 3,14 × ${r} = ${fmt(P)} m. ${n} tours : ${fmt(n * P)} m.` });
+      } },
+      // ---------- Passage des cimes ----------
+      { lv: [3, 4], skill: "Erreur à repérer", f: (R) => {
+        const cas = [
+          ["« Deux rectangles de même périmètre ont la même aire »", false, "Un rectangle 1 × 5 et un carré 3 × 3 ont tous deux un périmètre de 12, mais des aires de 5 et 9.", "Compare un rectangle 1 × 5 et un carré 3 × 3."],
+          ["« Si on double le rayon d'un disque, son aire double »", false, "L'aire est multipliée par 2 × 2 = 4.", "Teste avec r = 1 puis r = 2."],
+          ["« Si on double le rayon d'un cercle, son périmètre double »", true, "Le périmètre 2 × π × r est proportionnel au rayon.", "Teste avec r = 1 puis r = 2."],
+          ["« 1 m² = 100 cm² »", false, "1 m² = 100 cm × 100 cm = 10 000 cm².", "Un carré de 1 m de côté mesure 100 cm de côté."],
+          ["« Un carré de côté 4 cm a le même nombre pour périmètre et pour aire »", true, "Périmètre : 16 cm ; aire : 16 cm² (mais les unités sont différentes !).", "Calcule les deux."],
+        ];
+        const [aff, ok, why, hint] = R.pick(cas);
+        return vf4(`${R.name()} affirme : ${aff}. Cette affirmation est-elle vraie ?`, ok, why, hint, "Vrai seulement pour les carrés");
+      } },
+      { lv: [3, 5], skill: "Retrouver une longueur", f: (R) => {
+        const L = R.int(5, 15), l = R.int(2, Math.min(9, L - 1)), k = R.bool();
+        if (k) return num(`Un rectangle a une aire de ${L * l} cm² et une longueur de ${L} cm. Quelle est sa largeur ?`, l, { unit: "cm", hint: "Aire = longueur × largeur.", why: `${L * l} ÷ ${L} = ${l} cm.` });
+        return num(`Un rectangle a un périmètre de ${2 * (L + l)} cm et une longueur de ${L} cm. Quelle est sa largeur ?`, l, { unit: "cm", hint: "Le demi-périmètre vaut longueur + largeur.", why: `${2 * (L + l)} ÷ 2 = ${L + l} ; ${L + l} − ${L} = ${l} cm.` });
+      } },
+      { lv: [3, 5], skill: "Aire en retirant une partie", f: (R) => {
+        const c = R.int(6, 14), a = R.int(1, c - 3), b = R.int(1, c - 3);
+        return num(`Dans un carré de ${c} cm de côté, on découpe un rectangle de ${a} cm sur ${b} cm. Quelle est l'aire restante ?`, c * c - a * b,
+          { unit: "cm²", hint: "Aire du carré − aire du rectangle découpé.", why: `${c} × ${c} − ${a} × ${b} = ${c * c} − ${a * b} = ${c * c - a * b} cm².` });
+      } },
+      // ---------- Volcan des secrets / Sanctuaire ----------
+      { lv: [4, 5], skill: "Peindre un mur", f: (R) => {
+        const L = R.int(3, 6), h = R.pick([2.5, 3]), fw = R.pick([1, 1.2, 1.5]), fh = R.pick([1, 1.2]), cov = R.pick([5, 10]), A = clean(L * h - fw * fh), pots = Math.ceil(A / cov);
+        return num(`Un mur mesure ${L} m de long et ${fmt(h)} m de haut. Il a une fenêtre de ${fmt(fw)} m sur ${fmt(fh)} m. Un pot de peinture couvre ${cov} m². Combien de pots faut-il acheter ?`, pots,
+          { unit: "pots", shown: pots + (pots > 1 ? " pots" : " pot"), hint: "Calcule l'aire à peindre (mur − fenêtre), puis divise par " + cov + " et arrondis à l'entier supérieur.", why: `${L} × ${fmt(h)} − ${fmt(fw)} × ${fmt(fh)} = ${fmt(A)} m². ${fmt(A)} ÷ ${cov} ≈ ${fmt(A / cov, 2)}, donc ${pots} pot${pots > 1 ? "s" : ""}.` });
+      } },
+      { lv: [4, 5], skill: "Clôture d'un enclos", f: (R) => {
+        const L = R.int(8, 20), l = R.int(4, 10), p = R.int(3, 9), P = 2 * (L + l);
+        return num(`Un enclos rectangulaire mesure ${L} m sur ${l} m. Le grillage coûte ${p} € le mètre. Combien coûte le grillage pour faire le tour complet ?`, P * p,
+          { unit: "€", hint: "Calcule le périmètre, puis le prix.", why: `Périmètre : 2 × (${L} + ${l}) = ${P} m. Prix : ${P} × ${p} = ${P * p} €.` });
+      } },
+      { lv: [5, 5], skill: "Défi : même aire", f: (R) => {
+        const c = R.int(4, 12), [a, b] = R.pick([[1, c * c], [2, c * c / 2], [4, c * c / 4]].filter(([x, y]) => Number.isInteger(y) && y !== c));
+        return num(`Un rectangle mesure ${a} cm sur ${fmt(b)} cm. Quel est le côté d'un carré qui a la même aire ?`, c,
+          { unit: "cm", hint: "Calcule l'aire du rectangle, puis cherche le nombre qui, multiplié par lui-même, donne cette aire.", why: `Aire : ${a} × ${fmt(b)} = ${c * c} cm². Or ${c} × ${c} = ${c * c} : le carré a ${c} cm de côté.` });
+      } },
+    ],
+  }));
+})();
+
 </script>
 <script>
 "use strict";
@@ -8737,7 +10645,7 @@ function home() {
   el.innerHTML = `<div class="hero"><div><div class="eyebrow">Une aventure mathématique autour du monde</div><h1>Six destinations.<br>Une mission.</h1>
     <p>Le professeur prépare la mission, les élèves la rejoignent avec un QR code. À chaque destination : une leçon, des défis de plus en plus difficiles et un fragment du coffre final.</p>
     <div class="actions"><button onclick="teacher()">🎓 Préparer une mission</button>${store.get("mexp_last") ? `<button class="secondary" onclick="resumeLast()">🗺️ Reprendre ma mission</button>` : ""}</div>
-    <p class="mini">Niveaux disponibles : ${lvls.join(" et ")}${lvls.length < 4 ? ` · ${LEVEL_ORDER.filter(l => !ready(l)).join(" et ")} bientôt` : ""}.</p></div>
+    <p class="mini">Niveaux disponibles : ${lvls.length > 1 ? lvls.slice(0, -1).join(", ") + " et " + lvls[lvls.length - 1] : lvls.join("")}${lvls.length < 4 ? ` · ${LEVEL_ORDER.filter(l => !ready(l)).join(" et ")} bientôt` : ""}.</p></div>
     <div class="earth">${EARTH_SVG}</div></div>
     <div class="panel"><h3>📡 Le QG du professeur ZEGHOUDI</h3><p>Dans l'espace professeur, choisis la classe et les chapitres, puis projette le QR code ou imprime les étiquettes. Pendant la séance, les résultats de chaque élève arrivent sur ton écran.</p></div>`;
 }
